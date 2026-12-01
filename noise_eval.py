@@ -1,7 +1,9 @@
 """Evaluate a frozen FireQuan checkpoint under specified depolarization rates."""
 import argparse
+from contextlib import redirect_stdout
 import json
 from pathlib import Path
+import sys
 
 from flax import serialization
 import jax.numpy as jnp
@@ -55,7 +57,8 @@ def main():
     config = next((item for item in config['runs'] if item['name'] == args.dataset), None)
     if config is None:
         parser.error(f'unknown data set: {args.dataset}')
-    loaders = load_data(1, dict(config, data_dir=args.data_dir, num_workers=0))
+    with redirect_stdout(sys.stderr):
+        loaders = load_data(1, dict(config, data_dir=args.data_dir, num_workers=0))
     fingerprints = split_fingerprints(loaders)
     validate_reference(args.checkpoint, fingerprints)
     params = serialization.msgpack_restore(args.checkpoint.read_bytes())
