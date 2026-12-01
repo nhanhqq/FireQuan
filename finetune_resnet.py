@@ -3,7 +3,7 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torchvision import models
-from src.dataloaders.dataloaders import load_data
+from src.dataloaders.dataloaders import load_data, split_fingerprints
 from tqdm.auto import tqdm
 def finetune_resnet(dataset_name, n_classes, num_epochs=20, batch_size=64):
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -12,13 +12,11 @@ def finetune_resnet(dataset_name, n_classes, num_epochs=20, batch_size=64):
     model.fc = nn.Linear(num_ftrs, n_classes)
     model = model.to(device)
     config = {'name': dataset_name, 'is_grayscale': False}
-    train_loader, test_loader = load_data(batch_size, config)
-    if train_loader is None or test_loader is None:
-        print(f"Skipping {dataset_name} due to data load error.")
-        return
+    train_loader, val_loader, test_loader = load_data(batch_size, config)
+    split_fingerprints((train_loader, val_loader, test_loader))
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=1e-4)
-    best_acc = 0.0
+    best_acc = -float("inf")
     os.makedirs('./output/resnet18_weights', exist_ok=True)
     save_path = f'./output/resnet18_weights/resnet18_{dataset_name.lower()}.pth'
     print(f"============================================================")
@@ -41,7 +39,7 @@ def finetune_resnet(dataset_name, n_classes, num_epochs=20, batch_size=64):
         correct = 0
         total = 0
         with torch.no_grad():
-            for inputs, labels in test_loader:
+            for inputs, labels in val_loader:
                 inputs, labels = inputs.to(device), labels.to(device)
                 outputs = model(inputs)
                 _, predicted = torch.max(outputs.data, 1)

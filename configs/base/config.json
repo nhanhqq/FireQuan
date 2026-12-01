@@ -48,7 +48,7 @@
             "is_grayscale": false
         },
         {
-            "name": "gtrsb",
+            "name": "gtsrb",
             "n_classes": null,
             "n_epochs": 200,
             "is_grayscale": false

@@ -113,26 +113,15 @@ python3 -m venv firequan_env
 source firequan_env/bin/activate  # On Windows, use: firequan_env\Scripts\activate
 ```
 
-### Setup Requirements and CUDA
-Because the pipeline uses GPU-accelerated JAX and PyTorch combined with PennyLane, please install dependencies as follows.
+### Install dependencies
 
-**1. Install PyTorch with CUDA support**  
-Please refer to the [PyTorch Get Started](https://pytorch.org/get-started/locally/) guide. For example, to install Torch with CUDA 11.8 support on Windows:
+Use Python 3.11 and install the repository requirements:
+
 ```bash
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
+python -m pip install -r requirements.txt
 ```
 
-**2. Install JAX with CUDA support**  
-Make sure JAX matches the GPU specification setup:
-```bash
-pip install "jax[cuda11_pip]" -f https://storage.googleapis.com/jax-releases/jax_cuda_releases.html
-```
-
-**3. Install additional dependencies**  
-Install everything else from the `requirements.txt`:
-```bash
-pip install -r requirements.txt
-```
+For NVIDIA GPU runs, use the [PyTorch installation guide](https://pytorch.org/get-started/locally/) and the [JAX installation guide](https://docs.jax.dev/en/latest/installation.html) to select GPU builds compatible with the environment and the JAX version pinned in this repository. The runner prints the detected JAX devices when it starts.
 
 ---
 
@@ -156,22 +145,27 @@ This repository leverages clean JSON configurations for setting hyperparameters,
 }
 ```
 
-### Multi-Domain Image Classification Benchmark
-The FireQuan architecture is verified on 13 different multi-domain datasets (e.g., EMNIST, EuroSAT, Fruit360, GTSRB, HAM10000, ISIC2019, PCAM, PlantVillage, Resisc45, SVHN, UCMerced, BelgiumTS, DeepWeeds).
+### Training and evaluation
 
-To initiate the main training loop across configured datasets:
+Use `data/<dataset>/{train,val,test}/<class>/` to supply independent splits with matching class folders. With only `train` and `test`, the runner reserves a stratified validation subset from the training folder. An unsplit class-folder dataset receives deterministic stratified train, validation, and test splits. Supply explicit group-aware splits when samples share a patient, slide, or other source.
+
 ```bash
-python main.py
+python main.py --datasets eurosat pcam --models full matched_mlp --seeds 42
+python ablation.py --datasets eurosat --seeds 42
+python other_architecture/main.py --datasets eurosat --models qcnn qsvm qae --seeds 42
+python scripts/summarize_review.py output/review --seeds 42
 ```
-> Result logs and the best performing models (exported as `.msgpack` binaries) will be output to the `output/` directory as epochs progress metrics are validated.
 
-### Ablation Studies
-This repository additionally features independent module ablation loops (removing components like CNN backbones, Quantum Embedding layers, etc.) to examine and corroborate the effectuation of the individual components discussed in the manuscript.
+Run `python main.py --help` for the dataset, model, and output options. Each benchmark run selects its checkpoint by validation accuracy and evaluates it on the test split once. Results and split fingerprints are saved under `output/review/<dataset>/<seed>/`. For a frozen comparison, train `linear` first, then run `full` and `matched_mlp` with `--frozen` using the same dataset, seed, and output path. The manuscript's historical benchmark scores predate this workflow.
 
-Modify `configs/ablation/config.json` per your requirements and execute:
+### Circuit and noise evaluation
+
 ```bash
-python ablation.py
+python hardware.py --seed 42 --shots 256 --sample
+python noise_eval.py eurosat output/review/eurosat/42/full.msgpack
 ```
+
+The circuit report uses a simulated linear coupling map. The noise analysis loads the selected FireQuan checkpoint and checks the split fingerprints before evaluation.
 
 ---
 

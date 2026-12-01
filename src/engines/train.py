@@ -1,16 +1,14 @@
 import jax
 import jax.numpy as jnp
 import optax
-import os
+import json
+from pathlib import Path
 import numpy as np
 from tqdm.auto import tqdm
 from flax import serialization
-from src.models.qnn import cost_func, init_params
-from src.dataloaders.dataloaders import load_data
-from src.engines.eval import evaluate_model
-from src.models.observables import N_QUBITS
-from src.models.qnn import K_LAYERS
-import json
+from src.models.controls import prepare_model
+from src.dataloaders.dataloaders import load_data, split_fingerprints
+from src.engines.eval import make_evaluator
 config_path = 'configs/base/config.json'
 with open(config_path, 'r') as f:
     config_hyper = json.load(f)['hyperparameters']
@@ -19,33 +17,43 @@ LEARNING_RATE = config_hyper['LEARNING_RATE']
 EVAL_EVERY_N_EPOCHS = config_hyper['EVAL_EVERY_N_EPOCHS']
 WARMUP_EPOCHS = config_hyper['WARMUP_EPOCHS']
 MIN_LEARNING_RATE = config_hyper['MIN_LEARNING_RATE']
-IMG_SIZE = config_hyper.get('IMG_SIZE', 224)
 def train_model(key, config):
     params_key, _ = jax.random.split(key)
     n_epochs = config['n_epochs']
     n_classes = config['n_classes']
     dataset_name = config['name']
-    train_loader, test_loader = load_data(BATCH_SIZE, config)
-    if train_loader is None or test_loader is None:
-        print(f"Failed to load data for {dataset_name}. Skipping training.")
-        return None
-    params = init_params(params_key, n_classes)
-    cnn_params_count = sum(p.size for p in jax.tree_util.tree_leaves(params['cnn']))
-    quantum_params_count = params['q'].size
-    classifier_params_count = params['dense_w'].size + params['dense_b'].size
-    total_params_count = cnn_params_count + quantum_params_count + classifier_params_count
-    print(f"\n--- Model Parameter Breakdown for {dataset_name} ({n_classes} classes) ---")
-    print(f"Fire512: {cnn_params_count:,}")
-    print(f"Quantum Circuit:       {quantum_params_count:,}")
-    print(f"Classifier:     {classifier_params_count:,}")
-    print("---------------------------------")
-    print(f"Total Trainable Parameters: {total_params_count:,}\n")
-    num_steps_per_epoch = len(train_loader)
-    warmup_steps = WARMUP_EPOCHS * num_steps_per_epoch
-    decay_steps = (n_epochs - WARMUP_EPOCHS) * num_steps_per_epoch
+    batch_size = config.get('batch_size', BATCH_SIZE)
+    train_loader, val_loader, test_loader = load_data(batch_size, config)
+    splits = split_fingerprints((train_loader, val_loader, test_loader))
+    mode = config.get('model', 'full')
+    seed = config.get('seed', 42)
+    out = Path(config.get('output', 'output/review')) / dataset_name / str(seed)
+    out.mkdir(parents=True, exist_ok=True)
+    frozen_path = config.get('frozen_backbone')
+    frozen_cnn = None
+    if frozen_path:
+        validate_reference(frozen_path, splits)
+        frozen_cnn = serialization.msgpack_restore(Path(frozen_path).read_bytes())['cnn']
+    extract = None
+    if mode.endswith('_resnet'):
+        validate_reference(config['resnet_checkpoint'], splits)
+        from src.engines.torch_baselines import resnet_features
+        extract = resnet_features(config['resnet_checkpoint'], n_classes)
+    params, forward = prepare_model(params_key, n_classes, mode, frozen_cnn, extract)
+    evaluate_model = make_evaluator(forward)
+    parameter_count = sum(p.size for p in jax.tree_util.tree_leaves(params))
+    print(f"{dataset_name} | {mode} | seed {seed} | {parameter_count:,} trainable parameters")
+
+    def cost_func(params, images, labels):
+        logits = forward(params, images)
+        loss = jnp.mean(optax.softmax_cross_entropy_with_integer_labels(logits, labels))
+        return loss, logits
+
+    steps = len(train_loader)
+    warmup_steps = min(WARMUP_EPOCHS, n_epochs - 1) * steps
     lr_schedule = optax.warmup_cosine_decay_schedule(
         init_value=0.0, peak_value=LEARNING_RATE, warmup_steps=warmup_steps,
-        decay_steps=decay_steps, end_value=MIN_LEARNING_RATE)
+        decay_steps=n_epochs * steps, end_value=MIN_LEARNING_RATE)
     optimizer = optax.adam(learning_rate=lr_schedule)
     opt_state = optimizer.init(params)
     @jax.jit
@@ -54,15 +62,15 @@ def train_model(key, config):
         updates, opt_state = optimizer.update(grads, opt_state, params)
         new_params = optax.apply_updates(params, updates)
         return new_params, opt_state, loss, logits
-    history = {'train_cost': [], 'train_acc': [], 'test_cost': [], 'test_acc': [], 'test_recall': [], 'test_f1': []}
-    results_filename = f'./output/results_{dataset_name.lower().replace("-", "_")}_{N_QUBITS}q_{K_LAYERS}l_{IMG_SIZE}x{IMG_SIZE}.txt'
-    if os.path.exists(results_filename):
-        os.remove(results_filename)
-    best_test_acc = 0.0
-    checkpoint_dir = './output/checkpoints'
-    os.makedirs(checkpoint_dir, exist_ok=True)
-    checkpoint_filename = f'best_model_{dataset_name.lower().replace("-", "_")}_{N_QUBITS}q_{K_LAYERS}l.msgpack'
-    checkpoint_path = os.path.join(checkpoint_dir, checkpoint_filename)
+    history = {'train_cost': [], 'train_acc': [], 'val_cost': [], 'val_acc': [], 'val_recall': [], 'val_f1': []}
+    run_name = f"{mode}_frozen" if frozen_path else mode
+    results_filename = out / f'{run_name}.txt'
+    result_path = out / f'{run_name}.json'
+    result_path.unlink(missing_ok=True)
+    results_filename.write_text('')
+    checkpoint_path = out / f'{run_name}.msgpack'
+    best_val_acc = -float("inf")
+    best_params = None
     epochs_no_improve = 0
     patience = 5
     for epoch in range(n_epochs):
@@ -79,8 +87,6 @@ def train_model(key, config):
             batch_preds = jnp.argmax(batch_logits, axis=1)
             all_train_labels.append(np.array(batch_y))
             all_train_preds.append(np.array(batch_preds))
-            all_train_labels.append(np.array(batch_y))
-            all_train_preds.append(np.array(batch_preds))
             pbar.set_postfix({'batch_loss': f'{batch_loss.item():.4f}'})
         if num_batches == 0:
             print(f"Epoch {epoch+1} had no data. Stopping training for {dataset_name}.")
@@ -92,28 +98,29 @@ def train_model(key, config):
         history['train_cost'].append(avg_epoch_loss)
         history['train_acc'].append(epoch_train_acc)
         if (epoch + 1) % EVAL_EVERY_N_EPOCHS == 0 or (epoch + 1) == n_epochs:
-            print(f"\n--- Evaluating {dataset_name} at Epoch {epoch+1} ---")
-            test_cost, test_acc, test_recall, test_f1 = evaluate_model(params, test_loader)
-            history['test_cost'].append(test_cost)
-            history['test_acc'].append(test_acc)
-            history['test_recall'].append(test_recall)
-            history['test_f1'].append(test_f1)
-            if test_acc > best_test_acc:
-                best_test_acc = test_acc
+            print(f"\n--- Validating {dataset_name} at Epoch {epoch+1} ---")
+            val_cost, val_acc, val_recall, val_f1 = evaluate_model(params, val_loader)
+            history['val_cost'].append(val_cost)
+            history['val_acc'].append(val_acc)
+            history['val_recall'].append(val_recall)
+            history['val_f1'].append(val_f1)
+            if val_acc > best_val_acc:
+                best_val_acc = val_acc
                 epochs_no_improve = 0
-                bytes_output = serialization.to_bytes(params)
+                best_params = params
+                bytes_output = serialization.to_bytes(best_params)
                 with open(checkpoint_path, 'wb') as f:
                     f.write(bytes_output)
-                print(f"** New best model found! Test Acc: {best_test_acc:.4f}. Checkpoint saved to {checkpoint_path} **")
+                print(f"** New best model found! Val Acc: {best_val_acc:.4f}. Checkpoint saved to {checkpoint_path} **")
             else:
                 epochs_no_improve += 1
             with open(results_filename, 'a') as f:
                 log_entry = (f"epoch: {epoch+1} "
                              f"train_cost: {avg_epoch_loss:.4f} train_acc: {epoch_train_acc:.4f} "
-                             f"test_cost: {test_cost:.4f} test_acc: {test_acc:.4f} "
-                             f"test_recall: {test_recall:.4f} test_f1: {test_f1:.4f}\n")
+                             f"val_cost: {val_cost:.4f} val_acc: {val_acc:.4f} "
+                             f"val_recall: {val_recall:.4f} val_f1: {val_f1:.4f}\n")
                 f.write(log_entry)
-            print(f"Epoch {epoch+1} Results: Train Loss: {avg_epoch_loss:.4f}, Train Acc: {epoch_train_acc:.4f}, Test Acc: {test_acc:.4f}, Test F1: {test_f1:.4f}")
+            print(f"Epoch {epoch+1} Results: Train Loss: {avg_epoch_loss:.4f}, Train Acc: {epoch_train_acc:.4f}, Val Acc: {val_acc:.4f}, Val F1: {val_f1:.4f}")
             if epochs_no_improve >= patience:
                 print(f"\nEarly stopping triggered after {patience} evaluation steps ({patience * EVAL_EVERY_N_EPOCHS} epochs) with no improvement.")
                 break
@@ -122,5 +129,30 @@ def train_model(key, config):
                 f.write(f"Train Loss: {avg_epoch_loss:.4f}, Train Acc: {epoch_train_acc:.4f}\n")
             print(f"Epoch {epoch+1} finished. Train Loss: {avg_epoch_loss:.4f}, Train Acc: {epoch_train_acc:.4f}")
     print(f"\nMetrics for {dataset_name} saved to: {results_filename}")
-    print(f"Best test accuracy for {dataset_name}: {best_test_acc:.4f}")
+    print(f"Best validation accuracy for {dataset_name}: {best_val_acc:.4f}")
+    if best_params is None:
+        raise RuntimeError(f"No validation checkpoint selected for {dataset_name}")
+    test_cost, test_acc, test_recall, test_f1 = evaluate_model(best_params, test_loader)
+    history['test'] = dict(loss=test_cost, accuracy=test_acc, recall=test_recall, f1=test_f1)
+    test_summary = (
+        f"final_test cost: {test_cost:.6f} acc: {test_acc:.6f} "
+        f"macro_recall: {test_recall:.6f} macro_f1: {test_f1:.6f}"
+    )
+    with open(results_filename, 'a') as f:
+        f.write(test_summary + '\n')
+    print(test_summary)
+    result_path.write_text(json.dumps({
+        'dataset': dataset_name, 'model': run_name, 'seed': seed,
+        'trainable_parameters': int(parameter_count), 'best_val_accuracy': float(best_val_acc),
+        'split_sha256': splits,
+        'backbone_checkpoint': str(frozen_path or config.get('resnet_checkpoint') or ''),
+        'sizes': [len(loader.dataset) for loader in (train_loader, val_loader, test_loader)],
+        'test': {metric: float(value) for metric, value in history['test'].items()},
+    }, indent=2) + '\n')
     return history
+
+
+def validate_reference(path, splits):
+    reference = json.loads(Path(path).with_suffix('.json').read_text())
+    if reference['split_sha256'] != splits:
+        raise ValueError(f"Backbone checkpoint uses different split manifests: {path}")

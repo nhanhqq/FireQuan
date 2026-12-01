@@ -1,109 +1,67 @@
-import os, psutil, mmap, ctypes
-import jax
-import jax.numpy as jnp
-import torch
-import random
-import numpy as np
-import setproctitle
-import seaborn as sns
-import logging
+"""Train and compare models on shared train, validation and test splits."""
+import argparse
 import json
-import gc
-import traceback
-setproctitle.setproctitle('FireQuan')
+from pathlib import Path
+import random
+
+import jax
+import numpy as np
+import torch
+
 from src.engines.train import train_model
-config_path = 'configs/base/config.json'
-with open(config_path, 'r') as f:
-    config_data = json.load(f)
-hyper_cfg = config_data['hyperparameters']
-paths_cfg = config_data['paths']
-base_dir = paths_cfg['BASE_DIR']
-base_dir2 = paths_cfg['BASE_DIR2']
-base_dir3 = paths_cfg['BASE_DIR3']
-OUTPUT_DIR = paths_cfg['OUTPUT_DIR']
-os.makedirs(OUTPUT_DIR, exist_ok=True)
-try:
-    jax.config.update('jax_platform_name', 'gpu')
-    jax.config.update("jax_enable_x64", False)
-    print("JAX configured to use GPU.")
-except Exception as e:
-    print(f"Could not configure JAX for GPU, using default platform. Error: {e}")
-sns.set()
-seed = hyper_cfg['SEED']
-rng = np.random.default_rng(seed=seed)
-torch.manual_seed(seed)
-random.seed(seed)
-key = jax.random.PRNGKey(seed)
-def infer_n_classes(cfg):
-    def safe_count(path):
-        if not os.path.isdir(path):
-            print(f"[WARN] Path not found: {path}")
-            return 0
-        train_dir = os.path.join(path, "train")
-        if os.path.isdir(train_dir):
-            return len([d for d in os.listdir(train_dir) if os.path.isdir(os.path.join(train_dir, d))])
-        return len([d for d in os.listdir(path) if os.path.isdir(os.path.join(path, d))])
-    n = safe_count(os.path.join(base_dir, cfg['name'].lower()))
-    print(f"[INFO] Inferred {n} classes for dataset {cfg['name']}")
-    return n
-def main():
-    global key
-    dataset_configs = config_data.get('runs', [])
-    main_key = key
-    for cfg in dataset_configs[::-1]:
-        try:
-            if cfg.get('n_classes') is None:
-                cfg['n_classes'] = infer_n_classes(cfg)
-            if cfg['n_classes'] is None or cfg['n_classes'] == 0:
-                print(f"Could not infer number of classes for {cfg['name']} (n={cfg['n_classes']}). Skipping.")
-                continue
-            print("\n" + "="*80)
-            print(f"STARTING TRAINING PIPELINE FOR: {cfg['name']} ({cfg['n_classes']} classes)")
-            print("="*80 + "\n")
-            main_key, train_key = jax.random.split(main_key)
-            train_model(train_key, cfg)
-            print("\n" + "="*80)
-            print(f"COMPLETED TRAINING PIPELINE FOR: {cfg['name']}")
-            print("="*80 + "\n")
-        except Exception as e:
-            print("\n" + "!"*80)
-            print(f"FAILED TRAINING PIPELINE FOR: {cfg['name']}")
-            print(f"ERROR: {e}")
-            traceback.print_exc()
-            print("!"*80 + "\n")
-        finally:
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-            gc.collect()
-def test_datasets():
-    from src.dataloaders.dataloaders import load_data
-    test_configs = config_data.get('test_runs', [])
-    for cfg in test_configs:
-        print("\n" + "="*80)
-        print(f"TESTING DATASET: {cfg['name']}")
-        print("="*80 + "\n")
-        try:
-            if cfg.get('n_classes') is None:
-                cfg['n_classes'] = infer_n_classes(cfg)
-            train_loader, test_loader = load_data(hyper_cfg['BATCH_SIZE'], cfg)
-            if train_loader is None or test_loader is None:
-                raise RuntimeError(f"Failed to load dataset {cfg['name']}")
-            n_train = len(train_loader.dataset)
-            n_test = len(test_loader.dataset)
-            n_classes = cfg['n_classes']
-            print(f"Dataset: {cfg['name']}")
-            print(f"Train samples: {n_train}")
-            print(f"Test samples: {n_test}")
-            print(f"Classes: {n_classes}")
-            print("\n" + "="*80)
-            print(f"DATASET {cfg['name']} LOADED SUCCESSFULLY")
-            print("="*80 + "\n")
-        except Exception as e:
-            print("\n" + "!"*80)
-            print(f"ERROR LOADING DATASET: {cfg['name']}")
-            print(f"ERROR: {e}")
-            traceback.print_exc()
-            print("!"*80 + "\n")
-            break
-if __name__ == "__main__":
+from src.engines.torch_baselines import TORCH_MODELS, train_torch
+from src.models.controls import DENSE_MODES, MODES
+
+
+def main(default_models=None, default_datasets=None):
+    config = json.loads(Path('configs/base/config.json').read_text())
+    runs = {item['name']: item for item in config['runs']}
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--datasets', nargs='+', choices=list(runs), default=default_datasets or list(runs))
+    parser.add_argument('--models', nargs='+', choices=(*MODES, *TORCH_MODELS), default=default_models or ['full'])
+    parser.add_argument('--seeds', nargs='+', type=int, default=[config['hyperparameters']['SEED']])
+    parser.add_argument('--epochs', type=int)
+    parser.add_argument('--batch-size', type=int, default=config['hyperparameters']['BATCH_SIZE'])
+    parser.add_argument('--data-dir', type=Path, default=Path(config['paths']['BASE_DIR']))
+    parser.add_argument('--output', type=Path, default=Path('output/review'))
+    parser.add_argument('--num-workers', type=int, default=4)
+    parser.add_argument('--frozen', action='store_true', help='Load the corresponding linear-control backbone')
+    args = parser.parse_args()
+    if args.frozen and set(args.models) - {'full', 'matched_mlp', *DENSE_MODES}:
+        parser.error('--frozen supports full, matched_mlp and dense controls')
+    if args.epochs is not None and args.epochs < 1:
+        parser.error('--epochs must be positive')
+    if args.batch_size < 1 or args.num_workers < 0:
+        parser.error('--batch-size must be positive and --num-workers must be non-negative')
+    print(f'JAX devices: {jax.devices()}')
+
+    for dataset in args.datasets:
+        cfg = runs[dataset].copy()
+        root = args.data_dir / dataset
+        if not root.is_dir():
+            parser.error(f'dataset directory missing: {root}')
+        train_root = root / 'train' if (root / 'train').is_dir() else root
+        cfg['n_classes'] = cfg.get('n_classes') or len([
+            path for path in train_root.iterdir() if path.is_dir() and not path.name.startswith('.')
+        ])
+        cfg.update(batch_size=args.batch_size, data_dir=args.data_dir, output=args.output,
+                   num_workers=args.num_workers, n_epochs=args.epochs or cfg['n_epochs'])
+        for seed in args.seeds:
+            for model in args.models:
+                random.seed(seed)
+                np.random.seed(seed)
+                torch.manual_seed(seed)
+                backbone_dir = args.output / dataset / str(seed)
+                run = dict(cfg, seed=seed, model=model)
+                if args.frozen:
+                    run['frozen_backbone'] = backbone_dir / 'linear.msgpack'
+                if model.endswith('_resnet'):
+                    run['resnet_checkpoint'] = backbone_dir / 'resnet18_pretrained.pt'
+                if model in TORCH_MODELS:
+                    train_torch(run)
+                else:
+                    train_model(jax.random.PRNGKey(seed), run)
+
+
+if __name__ == '__main__':
     main()

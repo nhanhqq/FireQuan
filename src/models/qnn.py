@@ -13,15 +13,18 @@ with open(config_path, 'r') as f:
 K_LAYERS = config_hyper['K_LAYERS']
 IMG_SIZE = config_hyper['IMG_SIZE']
 CLASSICAL_OUTPUT_DIM = 512
-def conv10(wires, weights):
+def conv10(wires, weights, entangle=True):
     qml.Rot(weights[0], weights[1], weights[2], wires=wires[0])
     qml.Rot(weights[3], weights[4], weights[5], wires=wires[1])
-    qml.CNOT(wires=[wires[0], wires[1]])
+    if entangle:
+        qml.CNOT(wires=[wires[0], wires[1]])
     qml.RX(weights[6], wires=wires[0])
     qml.RZ(weights[7], wires=wires[1])
-    qml.CNOT(wires=[wires[1], wires[0]])
+    if entangle:
+        qml.CNOT(wires=[wires[1], wires[0]])
     qml.RY(weights[8], wires=wires[0])
-    qml.CNOT(wires=[wires[0], wires[1]])
+    if entangle:
+        qml.CNOT(wires=[wires[0], wires[1]])
     qml.Rot(weights[9], weights[10], weights[11], wires=wires[0])
     qml.Rot(weights[12], weights[13], weights[14], wires=wires[1])
 def count_total_params(nqbit, nlayer):
@@ -50,9 +53,7 @@ def PatchesEmbedding(features, n_wires):
             gate = rotations[j % len(rotations)]
             gate(features[feature_idx], wires=i)
             feature_idx += 1
-@qml.qnode(dev, interface='jax')
-def quantum_circuit(inputs, q_weights):
-    PatchesEmbedding(inputs, N_QUBITS)
+def variational_circuit(q_weights, entangle=True):
     active_wires = list(range(N_QUBITS))
     weight_idx = 0
     for layer in range(K_LAYERS):
@@ -64,7 +65,7 @@ def quantum_circuit(inputs, q_weights):
                 key_ = tuple(sorted((a, b)))
                 if key_ not in seen:
                     conv_w = q_weights[weight_idx: weight_idx + 15]
-                    conv10([a, b], conv_w)
+                    conv10([a, b], conv_w, entangle)
                     weight_idx += 15
                     seen.add(key_)
             qml.Barrier()
@@ -72,9 +73,17 @@ def quantum_circuit(inputs, q_weights):
                 sel_shape = qml.StronglyEntanglingLayers.shape(n_layers=1, n_wires=n)
                 sel_param_size = int(np.prod(sel_shape))
                 sel_params = q_weights[weight_idx: weight_idx + sel_param_size].reshape(sel_shape)
-                qml.StronglyEntanglingLayers(weights=sel_params, wires=active_wires, ranges=[1])
+                if entangle:
+                    qml.StronglyEntanglingLayers(weights=sel_params, wires=active_wires, ranges=[1])
+                else:
+                    for wire in active_wires:
+                        qml.Rot(*sel_params[0, wire], wires=wire)
                 weight_idx += sel_param_size
                 qml.Barrier()
+@qml.qnode(dev, interface='jax', diff_method='backprop')
+def quantum_circuit(inputs, q_weights):
+    PatchesEmbedding(inputs, N_QUBITS)
+    variational_circuit(q_weights)
     return [qml.expval(i) for i in ALL_OBSERVABLES]
 def init_params(key, n_classes):
     cnn_key, q_key, dw_key, db_key = jax.random.split(key, 4)
@@ -99,14 +108,14 @@ def hybrid_model_forward(params, image_batch):
         logits = quantum_features_jnp @ params['dense_w'] + params['dense_b']
         return logits
     fire_features = cnn_forward(params['cnn'], image_batch)
+    return jax.vmap(q_classifier)(scale_features(fire_features))
+
+def scale_features(fire_features):
     min_vals = jnp.min(fire_features, axis=1, keepdims=True)
     max_vals = jnp.max(fire_features, axis=1, keepdims=True)
     epsilon = 1e-6
     normalized_features = (fire_features - min_vals) / (max_vals - min_vals + epsilon)
-    scaled_features = normalized_features * jnp.pi
-    batched_q_classifier = jax.vmap(q_classifier)
-    logits = batched_q_classifier(scaled_features)
-    return logits
+    return normalized_features * jnp.pi
 @jax.jit
 def cost_func(params, images, labels):
     logits = hybrid_model_forward(params, images)

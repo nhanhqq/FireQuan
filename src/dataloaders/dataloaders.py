@@ -1,8 +1,7 @@
-import os, glob
-import pandas as pd
+import hashlib
+import os
 import torch
-import torchvision
-from torch.utils.data import Dataset, DataLoader, SubsetRandomSampler, Subset, random_split
+from torch.utils.data import Dataset, DataLoader, Subset
 from torchvision.datasets import ImageFolder
 from PIL import Image
 from sklearn.model_selection import train_test_split
@@ -39,53 +38,90 @@ class CustomImageDataset(Dataset):
         if self.transform:
             image = self.transform(image)
         return image, torch.tensor(label, dtype=torch.long)
-def _get_split_loaders(batch_size, data_root, filter_class=None, is_grayscale=False):
-    train_transform, test_transform = get_transforms(is_grayscale=is_grayscale)
-    dataset_train = torchvision.datasets.ImageFolder(root=data_root, transform=train_transform)
-    dataset_test = torchvision.datasets.ImageFolder(root=data_root, transform=test_transform)
-    all_indices = list(range(len(dataset_train)))
-    filter_idx = dataset_train.class_to_idx.get(filter_class, -1) if filter_class else -1
-    if filter_idx != -1:
-        print(f"Filtering out class: {filter_class} (index {filter_idx})")
-        valid_indices = [i for i in all_indices if dataset_train.targets[i] != filter_idx]
-        valid_labels = [dataset_train.targets[i] for i in valid_indices]
-    else:
-        valid_indices = all_indices
-        valid_labels = dataset_train.targets
-    train_indices, test_indices = train_test_split(
-        valid_indices, test_size=0.2, random_state=42, stratify=valid_labels
-    )
-    train_sampler = SubsetRandomSampler(train_indices)
-    test_sampler = SubsetRandomSampler(test_indices)
-    train_loader = DataLoader(dataset_train, batch_size=batch_size, sampler=train_sampler, num_workers=max(1, os.cpu_count() // 2), pin_memory=True, drop_last=True)
-    test_loader = DataLoader(dataset_test, batch_size=batch_size, sampler=test_sampler, num_workers=max(1, os.cpu_count() // 2), pin_memory=True)
-    print(f"Loading from {data_root}. Total valid samples: {len(valid_indices)}. Train: {len(train_indices)}, Test: {len(test_indices)}")
-    return train_loader, test_loader
 def load_data(batch_size, config):
-    name = config['name'].lower()
-    print(f"Attempting to load data for: {name}")
-    data_root = os.path.join(base_dir, name)
-    is_grayscale = config.get('is_grayscale', False)
-    try:
-        if not os.path.exists(data_root):
-            raise FileNotFoundError(f"Dataset root directory not found: {data_root}")
-        train_dir = os.path.join(data_root, 'train')
-        test_dir = os.path.join(data_root, 'val')
-        if not os.path.exists(test_dir):
-            test_dir = os.path.join(data_root, 'test')
-        if os.path.exists(train_dir) and os.path.exists(test_dir):
-            train_transform, test_transform = get_transforms(is_grayscale=is_grayscale)
-            train_dataset = torchvision.datasets.ImageFolder(root=train_dir, transform=train_transform)
-            test_dataset = torchvision.datasets.ImageFolder(root=test_dir, transform=test_transform)
-            num_workers = max(1, os.cpu_count() // 2)
-            train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, pin_memory=True, drop_last=True, num_workers=num_workers)
-            test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, pin_memory=True, num_workers=num_workers)
-            print(f"Loaded {name} from split folders. Train: {len(train_dataset)}, Test: {len(test_dataset)}")
-            return train_loader, test_loader
-        else:
-            return _get_split_loaders(batch_size, data_root, is_grayscale=is_grayscale)
-    except Exception as e:
-        print(f"An unexpected error occurred in load_data for {name}: {e}")
-        import traceback
-        traceback.print_exc()
-        return None, None
+    """Return train, validation, and test loaders with distinct samples."""
+    root = os.path.join(config.get('data_dir', base_dir), config['name'].lower())
+    train_transform, eval_transform = get_transforms(
+        is_grayscale=config.get('is_grayscale', False)
+    )
+    train_root, val_root, test_root = (
+        os.path.join(root, split) for split in ('train', 'val', 'test')
+    )
+    has_train, has_val, has_test = (
+        os.path.isdir(path) for path in (train_root, val_root, test_root)
+    )
+    if has_val and not (has_train and has_test):
+        raise ValueError(f"{root}: an explicit validation split requires train and test folders")
+    if has_test and not has_train:
+        raise ValueError(f"{root}: a test folder requires a train folder")
+
+    source = train_root if has_train else root
+    train_set = ImageFolder(source, transform=train_transform)
+    n_classes = config.get("n_classes")
+    if n_classes is not None and n_classes != len(train_set.classes):
+        raise ValueError(f"{root}: configured {n_classes} classes but found {len(train_set.classes)}")
+    eval_set = ImageFolder(source, transform=eval_transform)
+    if has_train and has_val and has_test:
+        val_set = ImageFolder(val_root, transform=eval_transform)
+        test_set = ImageFolder(test_root, transform=eval_transform)
+    elif has_test:
+        train_idx, val_idx = train_test_split(
+            range(len(train_set)), test_size=0.2, random_state=42,
+            stratify=train_set.targets,
+        )
+        train_set = Subset(train_set, train_idx)
+        val_set = Subset(eval_set, val_idx)
+        test_set = ImageFolder(test_root, transform=eval_transform)
+    else:
+        train_idx, held_out_idx = train_test_split(
+            range(len(train_set)), test_size=0.2, random_state=42,
+            stratify=train_set.targets,
+        )
+        val_idx, test_idx = train_test_split(
+            held_out_idx, test_size=0.5, random_state=42,
+            stratify=[train_set.targets[i] for i in held_out_idx],
+        )
+        train_set = Subset(train_set, train_idx)
+        val_set = Subset(eval_set, val_idx)
+        test_set = Subset(eval_set, test_idx)
+
+    for split in (val_set, test_set):
+        if isinstance(split, ImageFolder) and split.class_to_idx != eval_set.class_to_idx:
+            raise ValueError(f"{split.root}: class folders must match the training split")
+    if len(train_set) < batch_size:
+        raise ValueError(f"{root}: training split has fewer than {batch_size} samples")
+
+    loader_options = dict(
+        batch_size=batch_size, num_workers=config.get("num_workers", min(8, (os.cpu_count() or 1) // 2)),
+        pin_memory=torch.cuda.is_available(),
+    )
+    print(f"{root}: train={len(train_set)}, val={len(val_set)}, test={len(test_set)}")
+    return (
+        DataLoader(train_set, shuffle=True, drop_last=True,
+                   generator=torch.Generator().manual_seed(config.get("seed", 42)),
+                   **loader_options),
+        DataLoader(val_set, shuffle=False, **loader_options),
+        DataLoader(test_set, shuffle=False, **loader_options),
+    )
+
+def split_fingerprints(loaders):
+    """Fingerprint ordered paths and labels, and reject files shared across splits."""
+    records = []
+    seen = set()
+    for loader in loaders:
+        dataset = loader.dataset
+        samples = (dataset.dataset.samples[i] for i in dataset.indices) if isinstance(
+            dataset, Subset) else iter(dataset.samples)
+        current = set()
+        digest = hashlib.sha256()
+        for path, label in samples:
+            canonical = os.path.realpath(path)
+            identity = os.stat(canonical)
+            current.add((identity.st_dev, identity.st_ino))
+            digest.update(os.fsencode(canonical))
+            digest.update(f"\0{label}\n".encode())
+        if current & seen:
+            raise ValueError("Train, validation and test share physical files")
+        seen.update(current)
+        records.append(digest.hexdigest())
+    return records
