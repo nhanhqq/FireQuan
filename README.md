@@ -1,8 +1,8 @@
-# FireQuan: A Hardware-Aware Hybrid Architecture with CNOT-Free Encoding for Efficient Image Classification
+# FireQuan: A Compact Hybrid Quantum–Classical Architecture with CNOT-Free State Preparation for Image Classification
 
 <i>
   Official code repository for the manuscript 
-  <b>"FireQuan: A Hardware-Aware Hybrid Architecture with CNOT-Free Encoding for Efficient Image Classification"</b>, submitted to 
+  <b>"FireQuan: A Compact Hybrid Quantum–Classical Architecture with CNOT-Free State Preparation for Image Classification"</b>, submitted to
   <a href="https://advanced.onlinelibrary.wiley.com/journal/25119044">Advanced Quantum Technologies</a>.
 </i>
 
@@ -43,7 +43,7 @@
 </div>
 
 ## Abstract
-The practical deployment of hybrid quantum–classical models in the Noisy Intermediate-Scale Quantum (NISQ) era is constrained not only by qubit counts but also by circuit depth, coherence time, and the disproportionately high error rates of two-qubit gates. The central challenge is therefore not to demonstrate quantum superiority in isolation, but to design an end-to-end hybrid pipeline that respects these hardware limitations while remaining effective on real-world image classification tasks. To address these challenges, we introduce FireQuan, a hybrid quantum-classical architecture for multi-domain image classification. The framework centers on two contributions: (1) the Fire512 Head, a compact convolutional feature extractor that reduces the number of parameters by up to 98.90% and FLOPs by over 98.00% compared to ResNet50, while preserving network depth for learning complex features; and (2) a patch-based encoding strategy that combines amplitude and angle encoding principles with data re-uploading to load classical features into qubits using only single-qubit rotation gates, thereby eliminating Controlled-NOT (CNOT) gates during the encoding phase. This encoding reduces the physical circuit depth by over 99.60% and the total gate count by over 97.00% relative to Flexible Representation of Quantum Images (FRQI) and Novel Enhanced Quantum Representation (NEQR) for feature vectors of equivalent size. Empirical evaluation across 13 datasets spanning 5 domains demonstrates that FireQuan performs competitively, achieving 95.74% on EuroSAT and 86.70% on PatchCamelyon (PCAM), while outperforming several Quantum Support Vector Machine (QSVM), Quantum Convolutional Neural Network (QCNN), and contemporary hybrid methods. FireQuan also yields a Parameter-Normalized Accuracy that is 89 times higher than that of ResNet50, demonstrating extreme parameter efficiency. These results demonstrate that a hardware-aware hybrid design, which explicitly minimizes two-qubit operations during data encoding and constrains the growth of classical parameters, enables practical and scalable integration of quantum circuits into real-world image classification pipelines under current NISQ limitations.
+FireQuan maps 512 convolutional features onto ten qubits using single-qubit rotations. Four variational ring layers and three intervening entangling layers process the encoded state. The classifier reads 30 local Pauli expectations followed by 405 pair correlations. Its linear layer has 435 inputs and one bias per class. The manuscript reports classification results across 13 datasets, including 95.72% accuracy on EuroSAT and 86.68% on PCAM. The stored finite-shot resource report covers the 405 pair measurements. Measuring the full readout separately at 256 shots per observable would require 111,360 shots per input.
 > 
 > *Index Terms: Quantum Machine Learning, Hybrid Quantum-Classical Model, Multi-Domain Image Classification, Patch Embedding, Lightweight Architecture.*
 

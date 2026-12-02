@@ -4,7 +4,7 @@ import jax
 import jax.numpy as jnp
 import optax
 import numpy as np
-from .observables import ALL_OBSERVABLES, N_QUANTUM_FEATURES, N_QUBITS
+from .observables import readout_features, ALL_OBSERVABLES, N_QUANTUM_FEATURES, N_QUBITS
 from .fire512head import Fire512, cnn_forward
 import json
 config_path = 'configs/base/config.json'
@@ -105,7 +105,7 @@ def hybrid_model_forward(params, image_batch):
     def q_classifier(single_feature_vector):
         quantum_features = quantum_circuit(single_feature_vector, params['q'])
         quantum_features_jnp = jnp.array(quantum_features)
-        logits = quantum_features_jnp @ params['dense_w'] + params['dense_b']
+        logits = readout_features(quantum_features_jnp, params['dense_w'].shape[0]) @ params['dense_w'] + params['dense_b']
         return logits
     fire_features = cnn_forward(params['cnn'], image_batch)
     return jax.vmap(q_classifier)(scale_features(fire_features))

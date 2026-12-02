@@ -2,8 +2,9 @@ import jax
 import jax.numpy as jnp
 import pennylane as qml
 
+from .observables import readout_features
 from .qnn import (
-    ALL_OBSERVABLES, CLASSICAL_OUTPUT_DIM, N_QUANTUM_FEATURES, N_QUBITS,
+    ALL_OBSERVABLES, CLASSICAL_OUTPUT_DIM, N_QUBITS,
     PatchesEmbedding, cnn_forward, dev, init_params, quantum_circuit,
     scale_features, variational_circuit,
 )
@@ -103,7 +104,7 @@ def prepare_model(key, n_classes, mode, frozen_cnn=None, extract=None):
             signs = jnp.where(jnp.arange(x.shape[-1]) % 2 == 0, 1, -1)
             x = jnp.mean(x * signs, axis=-1)
             z = jax.nn.gelu(x @ m['w1'] + m['b1']) @ m['w2'] + m['b2']
-            z = z[:, jnp.arange(N_QUANTUM_FEATURES) % MLP_OUTPUTS]
+            z = z[:, jnp.arange(p['dense_w'].shape[0]) % MLP_OUTPUTS]
         elif family in ('qcnn', 'qsvm', 'qae') or mode in ('raw_amplitude', 'no_cnn'):
             z = z.at[:, 0].add(jnp.where(jnp.linalg.norm(z, axis=1) == 0, 1., 0.))
             circuit = baseline_circuit if family in ('qcnn', 'qsvm', 'qae') else (
@@ -134,6 +135,6 @@ def prepare_model(key, n_classes, mode, frozen_cnn=None, extract=None):
                 lambda x, w: controlled_circuit(x, w, mode)
             )
             z = jax.vmap(lambda x: jnp.asarray(circuit(x, weights)))(z)
-        return z @ p['dense_w'] + p['dense_b']
+        return readout_features(z, p['dense_w'].shape[0]) @ p['dense_w'] + p['dense_b']
 
     return params, forward

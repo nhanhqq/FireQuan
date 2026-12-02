@@ -3,6 +3,8 @@ import argparse
 import json
 import time
 
+from src.models.observables import readout_features
+
 import numpy as np
 import pennylane as qml
 from qiskit import QuantumCircuit, transpile
@@ -68,9 +70,10 @@ def main():
     settings = []
     for observable in observables:
         # Separate setting per observable provides a simple upper bound.
-        circuit = QuantumCircuit(N_QUBITS, 2)
+        factors = getattr(observable, 'operands', (observable,))
+        circuit = QuantumCircuit(N_QUBITS, len(factors))
         circuit.compose(unitary, inplace=True)
-        for bit, factor in enumerate(observable.operands):
+        for bit, factor in enumerate(factors):
             wire = factor.wires[0]
             if factor.name == 'PauliY':
                 circuit.sdg(wire)
@@ -109,7 +112,8 @@ def main():
         report['finite_shot_ideal_simulator_seconds'] = sampling_seconds
         if args.image:
             start_readout = time.perf_counter()
-            logits = np.asarray(report['finite_shot_pauli_estimates']) @ params['dense_w'] + params['dense_b']
+            features = np.asarray(report['finite_shot_pauli_estimates'])
+            logits = readout_features(features, params['dense_w'].shape[0]) @ params['dense_w'] + params['dense_b']
             report['predicted_class_index'] = int(logits.argmax())
             report['image_inference_seconds_excluding_transpilation'] = (
                 classical_seconds + settings_seconds + sampling_seconds + time.perf_counter() - start_readout

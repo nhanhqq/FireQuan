@@ -7,6 +7,8 @@ import sys
 
 from flax import serialization
 import jax.numpy as jnp
+from src.models.observables import readout_features
+
 import numpy as np
 from qiskit.quantum_info import DensityMatrix, Pauli, Statevector, SuperOp
 from sklearn.metrics import accuracy_score, f1_score
@@ -37,11 +39,10 @@ def noisy_readout(unitary, observables, rate):
         state = Statevector.from_instruction(unitary)
     expectations = []
     for obs in observables:
-        factors = [factor.name[-1] for factor in obs.operands]
+        factors = [factor.name[-1] for factor in getattr(obs, 'operands', (obs,))]
         value = state.expectation_value(Pauli(''.join(reversed(factors))), qargs=list(obs.wires))
-        expectations.append(value.real)
-    # Independent symmetric readout flips attenuate a two-wire parity twice.
-    return np.asarray(expectations) * (1 - .02 * rate)**2
+        expectations.append(value.real * (1 - .02 * rate)**len(factors))
+    return np.asarray(expectations)
 
 
 def main():
@@ -70,7 +71,7 @@ def main():
         circuit, observables = export_circuit(angles, params['q'])
         for rate in predictions:
             features = noisy_readout(circuit, observables, rate)
-            predictions[rate].append(int(np.argmax(features @ params['dense_w'] + params['dense_b'])))
+            predictions[rate].append(int(np.argmax(readout_features(features, params['dense_w'].shape[0]) @ params['dense_w'] + params['dense_b'])))
         truth.append(int(labels[0]))
     print(json.dumps({
         'dataset': args.dataset, 'checkpoint': str(args.checkpoint),

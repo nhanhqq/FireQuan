@@ -1,3 +1,4 @@
+from src.models.observables import obs_gen, readout_features
 import jax
 import jax.numpy as jnp
 from flax import linen as nn
@@ -8,7 +9,8 @@ import json
 import os
 config_path = 'configs/ablation/config.json'
 with open(config_path, 'r') as f:
-    config_hyper = json.load(f)['hyperparameters']
+    config = json.load(f)
+    config_hyper = config.get('hyperparameters', config)
 N_QUBITS = config_hyper['N_QUBITS']
 K_LAYERS = config_hyper['K_LAYERS']
 CLASSICAL_OUTPUT_DIM = config_hyper['CLASSICAL_OUTPUT_DIM']
@@ -42,17 +44,7 @@ class Fire512(nn.Module):
 @jax.jit
 def cnn_forward(cnn_params, image_batch):
     return Fire512().apply({'params': cnn_params}, image_batch)
-def obs_gen():
-    pauli_operators = [qml.PauliX, qml.PauliY, qml.PauliZ]
-    ALL_OBSERVABLES = []
-    for i in range(N_QUBITS):
-        for j in range(i + 1, N_QUBITS):
-            for p_i in pauli_operators:
-                for p_j in pauli_operators:
-                    op = p_i(i) @ p_j(j)
-                    ALL_OBSERVABLES.append(op)
-    return ALL_OBSERVABLES
-ALL_OBSERVABLES = obs_gen()
+ALL_OBSERVABLES = obs_gen(N_QUBITS)
 N_QUANTUM_FEATURES = len(ALL_OBSERVABLES)
 dev = qml.device('default.qubit', wires=N_QUBITS)
 def conv10(wires, weights):
@@ -161,7 +153,7 @@ def hybrid_model_forward(params, image_batch, ablation_mode):
             return jnp.array(q_feats)
         batched_q = jax.vmap(q_classifier_amp)
         q_out = batched_q(flat_images)
-        logits = q_out @ params['dense_w'] + params['dense_b']
+        logits = readout_features(q_out, params['dense_w'].shape[0], N_QUBITS) @ params['dense_w'] + params['dense_b']
         return logits
     fire_features = cnn_forward(params['cnn'], image_batch)
     if ablation_mode == 'no_quantum':
@@ -174,7 +166,7 @@ def hybrid_model_forward(params, image_batch, ablation_mode):
             return jnp.array(q_feats)
         batched_q = jax.vmap(q_classifier_angle_cnn)
         q_out = batched_q(projected_features)
-        logits = q_out @ params['dense_w'] + params['dense_b']
+        logits = readout_features(q_out, params['dense_w'].shape[0], N_QUBITS) @ params['dense_w'] + params['dense_b']
         return logits
     min_vals = jnp.min(fire_features, axis=1, keepdims=True)
     max_vals = jnp.max(fire_features, axis=1, keepdims=True)
@@ -186,7 +178,7 @@ def hybrid_model_forward(params, image_batch, ablation_mode):
         return jnp.array(quantum_features)
     batched_q_classifier = jax.vmap(q_classifier)
     logits = batched_q_classifier(scaled_features)
-    return logits @ params['dense_w'] + params['dense_b']
+    return readout_features(logits, params['dense_w'].shape[0], N_QUBITS) @ params['dense_w'] + params['dense_b']
 def cost_func(params, images, labels, ablation_mode):
     logits = hybrid_model_forward(params, images, ablation_mode)
     loss = optax.softmax_cross_entropy_with_integer_labels(logits, labels)
