@@ -16,10 +16,11 @@
 
 <div align="center">
 
-[![python](https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![pytorch](https://img.shields.io/badge/PyTorch-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org/get-started/locally/)
-[![jax](https://img.shields.io/badge/JAX-0.6.2-purple?logo=jax&logoColor=white)](https://github.com/google/jax)
-[![pennylane](https://img.shields.io/badge/PennyLane-0.43.0-yellow?logo=PennyLane&logoColor=white)](https://pennylane.ai/)
+[![python](https://img.shields.io/badge/-Python_3.10-blue?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![pytorch](https://img.shields.io/badge/Torch_2.0.1-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org/get-started/locally/)
+[![jax](https://img.shields.io/badge/JAX-0.4.x-purple?logo=jax&logoColor=white)](https://github.com/google/jax)
+[![pennylane](https://img.shields.io/badge/PennyLane-0.34.0-yellow?logo=PennyLane&logoColor=white)](https://pennylane.ai/)
+[![cuda](https://img.shields.io/badge/-CUDA_11.8-green?logo=nvidia&logoColor=white)](https://developer.nvidia.com/cuda-toolkit-archive)
 
 </div>
 
@@ -159,8 +160,6 @@ python scripts/summarize_review.py output/review --seeds 41 42 43 44 45
 ```
 
 Run `python main.py --help` for the dataset, model, and output options. Each run selects its checkpoint by validation accuracy and evaluates the ideal test metrics once. Results and split fingerprints are saved under `output/review/<dataset>/<seed>/`. For a frozen comparison, train `linear` first, then run `full` and `matched_mlp` with `--frozen` using the same dataset, seed, and output path. The manuscript reports author-run benchmark test metrics as the mean and sample standard deviation across seeds 41, 42, 43, 44, and 45.
-
-The per-run JSON includes the selected validation epoch, split sizes and fingerprints, and final test metrics. The hybrid runner also records the input width of its final linear layer when applicable. FireQuan uses the analytic PennyLane `default.qubit` simulator with parameter-shift differentiation.
 
 ### Circuit and noise evaluation
 
