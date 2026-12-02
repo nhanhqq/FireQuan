@@ -71,6 +71,7 @@ def train_model(key, config):
     checkpoint_path = out / f'{run_name}.msgpack'
     best_val_acc = -float("inf")
     best_params = None
+    best_epoch = None
     epochs_no_improve = 0
     patience = 5
     for epoch in range(n_epochs):
@@ -106,6 +107,7 @@ def train_model(key, config):
             history['val_f1'].append(val_f1)
             if val_acc > best_val_acc:
                 best_val_acc = val_acc
+                best_epoch = epoch + 1
                 epochs_no_improve = 0
                 best_params = params
                 bytes_output = serialization.to_bytes(best_params)
@@ -144,6 +146,8 @@ def train_model(key, config):
     result_path.write_text(json.dumps({
         'dataset': dataset_name, 'model': run_name, 'seed': seed,
         'trainable_parameters': int(parameter_count), 'best_val_accuracy': float(best_val_acc),
+        'best_val_epoch': best_epoch,
+        'linear_readout_width': int(best_params['dense_w'].shape[0]) if 'dense_w' in best_params else None,
         'split_sha256': splits,
         'backbone_checkpoint': str(frozen_path or config.get('resnet_checkpoint') or ''),
         'sizes': [len(loader.dataset) for loader in (train_loader, val_loader, test_loader)],

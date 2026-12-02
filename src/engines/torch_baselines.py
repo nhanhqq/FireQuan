@@ -57,6 +57,7 @@ def train_torch(config):
                     f1=f1_score(true, pred, average='macro', zero_division=0))
 
     best, misses, step = -math.inf, 0, 0
+    best_epoch = None
     for epoch in range(1, epochs + 1):
         model.train()
         for images, labels in train:
@@ -77,6 +78,7 @@ def train_torch(config):
         print(f"{config['name']} | {name} | epoch {epoch} | validation accuracy {score:.6f}")
         if score > best:
             best, misses = score, 0
+            best_epoch = epoch
             checkpoint = copy.deepcopy({key: value.detach().cpu() for key, value in model.state_dict().items()})
         else:
             misses += 1
@@ -88,7 +90,7 @@ def train_torch(config):
     result_path.write_text(json.dumps({
         'dataset': config['name'], 'model': name, 'seed': config['seed'],
         'trainable_parameters': sum(p.numel() for p in model.parameters() if p.requires_grad),
-        'best_val_accuracy': best, 'test': result,
+        'best_val_accuracy': best, 'best_val_epoch': best_epoch, 'test': result,
         'split_sha256': splits,
         'sizes': [len(loader.dataset) for loader in (train, val, test)],
     }, indent=2) + '\n')
