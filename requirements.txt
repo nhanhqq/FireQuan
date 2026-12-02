@@ -14,4 +14,4 @@ Pillow
 matplotlib
 setproctitle
 h5py
-qiskit>=2.0,<3
+qiskit==2.6.2
