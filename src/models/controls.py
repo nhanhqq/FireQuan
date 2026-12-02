@@ -22,7 +22,7 @@ MODES = (
 MLP_INPUTS, MLP_HIDDEN, MLP_OUTPUTS = 16, 6, 84
 
 
-@qml.qnode(dev, interface='jax', diff_method='backprop')
+@qml.qnode(dev, interface='jax', diff_method='parameter-shift')
 def controlled_circuit(features, weights, mode):
     if mode == 'angle':
         qml.AngleEmbedding(features, wires=range(N_QUBITS), rotation='X')

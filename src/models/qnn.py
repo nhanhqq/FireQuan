@@ -80,7 +80,7 @@ def variational_circuit(q_weights, entangle=True):
                         qml.Rot(*sel_params[0, wire], wires=wire)
                 weight_idx += sel_param_size
                 qml.Barrier()
-@qml.qnode(dev, interface='jax', diff_method='backprop')
+@qml.qnode(dev, interface='jax', diff_method='parameter-shift')
 def quantum_circuit(inputs, q_weights):
     PatchesEmbedding(inputs, N_QUBITS)
     variational_circuit(q_weights)

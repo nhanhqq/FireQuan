@@ -102,17 +102,17 @@ def core_circuit(q_weights):
                 qml.StronglyEntanglingLayers(weights=sel_params, wires=active_wires, ranges=[1])
                 weight_idx += sel_param_size
                 qml.Barrier()
-@qml.qnode(dev, interface='jax')
+@qml.qnode(dev, interface='jax', diff_method='parameter-shift')
 def quantum_circuit_full(inputs, q_weights):
     PatchesEmbedding(inputs, N_QUBITS)
     core_circuit(q_weights)
     return [qml.expval(i) for i in ALL_OBSERVABLES]
-@qml.qnode(dev, interface='jax')
+@qml.qnode(dev, interface='jax', diff_method='parameter-shift')
 def quantum_circuit_amplitude(inputs, q_weights):
     qml.AmplitudeEmbedding(features=inputs, wires=range(N_QUBITS), pad_with=0., normalize=True)
     core_circuit(q_weights)
     return [qml.expval(i) for i in ALL_OBSERVABLES]
-@qml.qnode(dev, interface='jax')
+@qml.qnode(dev, interface='jax', diff_method='parameter-shift')
 def quantum_circuit_angle(inputs, q_weights):
     qml.AngleEmbedding(features=inputs, wires=range(N_QUBITS), rotation='X')
     core_circuit(q_weights)
