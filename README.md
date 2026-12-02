@@ -9,9 +9,9 @@
 > Please press ⭐ button and/or cite papers if you feel helpful.
 
 <p align="center">
-<img src="https://img.shields.io/github/stars/blackfox20092006/FireQuan">
-<img src="https://img.shields.io/github/forks/blackfox20092006/FireQuan">
-<img src="https://img.shields.io/github/watchers/blackfox20092006/FireQuan">
+<img src="https://img.shields.io/github/stars/nhanhqq/FireQuan">
+<img src="https://img.shields.io/github/forks/nhanhqq/FireQuan">
+<img src="https://img.shields.io/github/watchers/nhanhqq/FireQuan">
 </p>
 
 <div align="center">
@@ -43,7 +43,7 @@
 </div>
 
 ## Abstract
-FireQuan maps 512 convolutional features onto ten qubits using single-qubit rotations. Four variational ring layers and three intervening entangling layers process the encoded state. The classifier reads 30 local Pauli expectations followed by 405 pair correlations. Its linear layer has 435 inputs and one bias per class. The manuscript reports classification results across 13 datasets, including 95.72% accuracy on EuroSAT and 86.68% on PCAM. The stored finite-shot resource report covers the 405 pair measurements. Measuring the full readout separately at 256 shots per observable would require 111,360 shots per input.
+FireQuan maps 512 convolutional features onto ten qubits using single-qubit rotations. Four variational ring layers and three intervening entangling layers process the encoded state. The classifier reads 30 local Pauli expectations followed by 405 pair correlations, for 435 inputs to its linear layer. Across 13 datasets, the manuscript reports 95.72% accuracy on EuroSAT and 86.68% on PCAM. The finite-shot resource report evaluates all 435 observables at 256 shots per setting, totaling 111,360 shots for one circuit input.
 > 
 > *Index Terms: Quantum Machine Learning, Hybrid Quantum-Classical Model, Multi-Domain Image Classification, Patch Embedding, Lightweight Architecture.*
 
@@ -51,12 +51,14 @@ FireQuan maps 512 convolutional features onto ten qubits using single-qubit rota
 
 ## Core Contributions
 
-### 1. Fire512 Head
-We design **Fire512 Head**, a compact convolutional backbone based on SqueezeNet. It preserves the necessary network depth required for complex multi-domain feature characterizations while vastly reducing overhead. Compared to ResNet50, Fire512 Head decreases the number of parameters by up to 98.90% and computation (FLOPs) by over 98.00%, solving bottleneck convergence issues in data-scarce environments. 
+### 1. Fire512 feature extractor
+Fire512 maps each $224\times224$ RGB image to 512 pooled channel features using 257,136 trainable parameters. Its multiply-accumulate count is approximately 72.7 million per image.
 
-### 2. Patch-based Encoding Strategy
-To effectively address qubit and NISQ hardware constraints, we propose a novel **patch-based encoding strategy**. It uniquely integrates amplitude and angle encoding principles with data re-uploading, allowing for classical features to be mapped directly into quantum states exclusively using single-qubit rotation gates. By strictly bypassing two-qubit Controlled-NOT (CNOT) gates during the encoding phase, our method slashes physical circuit depth by over 99.60% versus established encoding schemas like FRQI/NEQR.
+### 2. Parallel patch encoding
+The 512 features are partitioned into ten contiguous groups and encoded as ordered single-qubit rotations. Each feature supplies one rotation angle. The group sizes are 52 for the first two wires and 51 for the remaining eight, giving a maximum logical encoding depth of 52 without two-qubit gates during state preparation.
 
+### 3. Variational processing and resource analysis
+Four ring layers and three intervening strongly entangling layers contain 690 trainable angles and 150 logical CNOT gates. The readout contains 30 one-body Pauli expectations and 405 two-body correlations. The repository includes training, evaluation, circuit compilation, and FireQuan noise-evaluation utilities.
 ---
 
 ## Repository Structure & Components
@@ -71,8 +73,8 @@ Our codebase is highly modular and organized to support configurable multi-domai
   - `engines/`: Core pipelines for training (`train.py`) and evaluations (`eval.py`). Integrates JAX/Flax loops alongside PyTorch loaders.
   - `models/`: Implementations of quantum observables, the hybrid quantum neural network logic (`qnn.py`), the SqueezeNet-based `Fire512` Head (`fire512head.py`), and the custom Patch Embedding.
 - `patch_embedding/`: 
-  - `infer_fire512.py`: A benchmarking utility calculating parameters, FLOPs, and runtime performance of `Fire512` versus traditional CNN backbones.
-  - `test_embedding.py`: A `qiskit`-based script to transpile and measure the physical circuit metrics (Depth, CNOT count, Memory) of our Patch Embedding against other prevalent encoding schemas (FRQI, NEQR, Phase, IQP, etc.).
+  - `infer_fire512.py`: A benchmarking utility calculating parameters, MACs and runtime performance of `Fire512` versus traditional CNN backbones.
+  - `test_embedding.py`: a Qiskit script that compiles the listed state-preparation constructions and reports their gate counts and depths for the configured target.
 
 ---
 
@@ -102,7 +104,7 @@ The repository conducts experiments on 13 different multi-domain image datasets.
 
 ### Clone this repository
 ```bash
-git clone https://github.com/blackfox20092006/FireQuan.git
+git clone https://github.com/nhanhqq/FireQuan.git
 cd FireQuan
 ```
 
@@ -147,16 +149,17 @@ This repository leverages clean JSON configurations for setting hyperparameters,
 
 ### Training and evaluation
 
-Use `data/<dataset>/{train,val,test}/<class>/` to supply independent splits with matching class folders. With only `train` and `test`, the runner reserves a stratified validation subset from the training folder. An unsplit class-folder dataset receives deterministic stratified train, validation, and test splits. Supply explicit group-aware splits when samples share a patient, slide, or other source.
+Use `data/<dataset>/{train,val,test}/<class>/` to supply independent splits with matching class folders and 70/10/20 proportions. The loader checks these proportions. With only `train` and `test`, test must already contain 20% of all samples and a stratified validation subset is reserved from the training folder. An unsplit class-folder dataset receives deterministic stratified 70/10/20 train, validation, and test splits. The default five training seeds are 41--45. Supply explicit group-aware splits when samples share a patient, slide, or other source.
 
 ```bash
-python main.py --datasets eurosat pcam --models full matched_mlp --seeds 42
-python ablation.py --datasets eurosat --seeds 42
-python other_architecture/main.py --datasets eurosat --models qcnn qsvm qae --seeds 42
-python scripts/summarize_review.py output/review --seeds 42
+python main.py --datasets eurosat pcam --models full matched_mlp
+python ablation.py --datasets eurosat
+python main.py --datasets eurosat --models resnet18_pretrained
+python other_architecture/main.py --datasets eurosat --models qcnn_resnet qsvm_resnet qae_resnet
+python scripts/summarize_review.py output/review --seeds 41 42 43 44 45
 ```
 
-Run `python main.py --help` for the dataset, model, and output options. Each benchmark run selects its checkpoint by validation accuracy and evaluates it on the test split once. Results and split fingerprints are saved under `output/review/<dataset>/<seed>/`. For a frozen comparison, train `linear` first, then run `full` and `matched_mlp` with `--frozen` using the same dataset, seed, and output path. The manuscript's historical benchmark scores predate this workflow.
+Run `python main.py --help` for the dataset, model, and output options. Each run selects its checkpoint by validation accuracy and evaluates the ideal test metrics once. Results and split fingerprints are saved under `output/review/<dataset>/<seed>/`. For a frozen comparison, train `linear` first, then run `full` and `matched_mlp` with `--frozen` using the same dataset, seed, and output path. The manuscript reports author-run benchmark test metrics as the mean and sample standard deviation across seeds 41, 42, 43, 44, and 45.
 
 ### Circuit and noise evaluation
 
@@ -165,7 +168,7 @@ python hardware.py --seed 42 --shots 256 --sample
 python noise_eval.py eurosat output/review/eurosat/42/full.msgpack
 ```
 
-The circuit report uses a simulated linear coupling map. The noise analysis loads the selected FireQuan checkpoint and checks the split fingerprints before evaluation.
+The circuit report compiles each of the 435 observables on a simulated linear coupling map and samples 256 shots per setting. The noise evaluation applies the specified channel to a selected FireQuan checkpoint and checks its split fingerprints before evaluation.
 
 ---
 
@@ -180,4 +183,4 @@ For any information, please contact the corresponding author:
 
 **Quang Nhan Hoang** at AiTA Lab, Faculty of Information Technology, FPT University, Vietnam<br>
 **Email:** [xxhoangquangnhanxx@gmail.com](mailto:xxhoangquangnhanxx@gmail.com) or [nhanhqse204283@fpt.edu.vn](mailto:nhanhqse204283@fpt.edu.vn) <br>
-**GitHub:** <link>https://github.com/blackfox20092006/</link>
+**GitHub:** [nhanhqq](https://github.com/nhanhqq)

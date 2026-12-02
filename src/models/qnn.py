@@ -32,7 +32,9 @@ def count_total_params(nqbit, nlayer):
     for i in range(nlayer):
         n = nqbit
         if n < 2: continue
-        n_conv = n
+        # Match the ring builder, which omits the duplicate undirected edge
+        # when a two-wire ring visits the same pair in both directions.
+        n_conv = len({tuple(sorted((wire, (wire + 1) % n))) for wire in range(n)})
         per_layer = 15 * n_conv
         total_params += per_layer
         if i < nlayer - 1:

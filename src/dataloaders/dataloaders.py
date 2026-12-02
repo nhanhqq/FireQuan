@@ -11,6 +11,8 @@ config_path = 'configs/base/config.json'
 with open(config_path, 'r') as f:
     config_paths = json.load(f)['paths']
 IMG_OK = ('.jpg','.jpeg','.png','.bmp','.tif','.tiff','.webp')
+SPLIT_RATIOS = (0.70, 0.10, 0.20)
+SPLIT_TOLERANCE = 0.005
 base_dir = config_paths['BASE_DIR']
 base_dir2 = config_paths.get('BASE_DIR2', './data2')
 base_dir3 = config_paths.get('BASE_DIR3', './data3')
@@ -20,6 +22,20 @@ def first_exist(*paths):
         if p and os.path.exists(p):
             return p
     return None
+
+def validate_split_sizes(sizes, root):
+    total = sum(sizes)
+    if total == 0:
+        raise ValueError(f"{root}: the supplied data splits are empty")
+    observed = tuple(size / total for size in sizes)
+    if any(abs(actual - expected) > SPLIT_TOLERANCE
+           for actual, expected in zip(observed, SPLIT_RATIOS)):
+        formatted = ", ".join(f"{value:.3f}" for value in observed)
+        raise ValueError(
+            f"{root}: expected train/validation/test proportions of 0.70/0.10/0.20 "
+            f"(tolerance {SPLIT_TOLERANCE:.3f}); found {formatted}."
+        )
+
 class CustomImageDataset(Dataset):
     def __init__(self, paths, labels, transform=None):
         self.paths = paths
@@ -65,20 +81,29 @@ def load_data(batch_size, config):
         val_set = ImageFolder(val_root, transform=eval_transform)
         test_set = ImageFolder(test_root, transform=eval_transform)
     elif has_test:
+        test_set = ImageFolder(test_root, transform=eval_transform)
+        total_size = len(train_set) + len(test_set)
+        observed_test_ratio = len(test_set) / total_size
+        if abs(observed_test_ratio - SPLIT_RATIOS[2]) > SPLIT_TOLERANCE:
+            raise ValueError(
+                f"{root}: a train/test-only layout can be completed to 70/10/20 only "
+                f"when test already contains 20% of all samples; found {observed_test_ratio:.3f}. "
+                "Provide explicit train/val/test folders instead."
+            )
+        validation_size = round(total_size * SPLIT_RATIOS[1])
         train_idx, val_idx = train_test_split(
-            range(len(train_set)), test_size=0.2, random_state=42,
+            range(len(train_set)), test_size=validation_size, random_state=42,
             stratify=train_set.targets,
         )
         train_set = Subset(train_set, train_idx)
         val_set = Subset(eval_set, val_idx)
-        test_set = ImageFolder(test_root, transform=eval_transform)
     else:
         train_idx, held_out_idx = train_test_split(
-            range(len(train_set)), test_size=0.2, random_state=42,
+            range(len(train_set)), test_size=SPLIT_RATIOS[1] + SPLIT_RATIOS[2], random_state=42,
             stratify=train_set.targets,
         )
         val_idx, test_idx = train_test_split(
-            held_out_idx, test_size=0.5, random_state=42,
+            held_out_idx, test_size=SPLIT_RATIOS[2] / (SPLIT_RATIOS[1] + SPLIT_RATIOS[2]), random_state=42,
             stratify=[train_set.targets[i] for i in held_out_idx],
         )
         train_set = Subset(train_set, train_idx)
@@ -88,6 +113,7 @@ def load_data(batch_size, config):
     for split in (val_set, test_set):
         if isinstance(split, ImageFolder) and split.class_to_idx != eval_set.class_to_idx:
             raise ValueError(f"{split.root}: class folders must match the training split")
+    validate_split_sizes((len(train_set), len(val_set), len(test_set)), root)
     if len(train_set) < batch_size:
         raise ValueError(f"{root}: training split has fewer than {batch_size} samples")
 

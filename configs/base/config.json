@@ -8,6 +8,7 @@
         "WARMUP_EPOCHS": 2,
         "MIN_LEARNING_RATE": 1e-06,
         "SEED": 42,
+        "SEEDS": [41, 42, 43, 44, 45],
         "IMG_SIZE": 224
     },
     "paths": {
