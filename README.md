@@ -268,13 +268,7 @@ python patch_embedding/test_embedding.py
 If you find FireQuan, Fire512 Head, or Patch Embedding useful in your research, please consider citing our manuscript:
 
 ```bibtex
-@article{hoang2026firequan,
-  title   = {FireQuan: A Compact Hybrid Quantum--Classical Architecture with CNOT-Free State Preparation for Multi-Domain Image Classification},
-  author  = {Hoang, Quang Nhan and Pham, Trung Thanh and Nguyen, Nhut Minh and Le, Linh and Hong, Choong Seon and Dang, Duc Ngoc Minh},
-  journal = {Quantum Information Processing},
-  year    = {2026},
-  note    = {Submitted}
-}
+Coming soon
 ```
 
 ---
