@@ -7,10 +7,10 @@ class ResNet18FeatureExtractor(nn.Module):
     def __init__(self, num_classes, weights_path=None):
         super().__init__()
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-        resnet = models.resnet18(pretrained=False) 
+        resnet = models.resnet18(weights=None)
         resnet.fc = nn.Linear(resnet.fc.in_features, num_classes)
         if weights_path and os.path.exists(weights_path):
-            resnet.load_state_dict(torch.load(weights_path, map_location=self.device))
+            resnet.load_state_dict(torch.load(weights_path, map_location=self.device, weights_only=True))
             print(f"[INFO] Loaded fine-tuned ResNet18 weights from {weights_path}")
         else:
             print(f"[WARN] Weights not found at {weights_path} or not provided.")

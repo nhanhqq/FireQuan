@@ -13,8 +13,6 @@
     },
     "paths": {
         "BASE_DIR": "./data",
-        "BASE_DIR2": "./data2",
-        "BASE_DIR3": "./data3",
         "OUTPUT_DIR": "./output"
     },
     "runs": [
@@ -95,14 +93,6 @@
             "n_classes": null,
             "n_epochs": 200,
             "is_grayscale": false
-        }
-    ],
-    "test_runs": [
-        {
-            "name": "EMNIST_ByClass",
-            "n_classes": null,
-            "n_epochs": 200,
-            "is_grayscale": true
         }
     ]
 }

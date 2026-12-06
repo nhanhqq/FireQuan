@@ -90,7 +90,7 @@ def build_grouped_settings(unitary, observables):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--shots', type=int, default=1024)
+    parser.add_argument('--shots', type=int, default=256)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--sample', action='store_true', help='Sample all settings locally on an ideal simulator')
     parser.add_argument('--grouped', action='store_true', help='Use 27-setting local Pauli binary-partition grouping')

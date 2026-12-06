@@ -30,21 +30,46 @@ def depolarizing_channel(rate, wires):
 def export_baseline_circuit(qnode, features, weights):
     tape = qml.workflow.construct_tape(qnode)(features, weights)
     unitary = QuantumCircuit(N_QUBITS)
+    elementary = {
+        'RX', 'RY', 'RZ', 'Rot', 'U3', 'Hadamard', 'PauliX', 'PauliY', 'PauliZ',
+        'S', 'T', 'SX', 'CNOT', 'CZ', 'CY', 'GlobalPhase', 'Identity', 'Barrier',
+    }
     expanded = qml.tape.QuantumScript(tape.operations).expand(
-        depth=5,
-        stop_at=lambda op: op.name in {'RX', 'RY', 'RZ', 'Hadamard', 'CNOT', 'U3', 'Barrier'},
+        depth=6,
+        stop_at=lambda op: op.name in elementary,
     )
     for op in expanded.operations:
         wires = list(op.wires)
         if op.name in ('RX', 'RY', 'RZ'):
             getattr(unitary, op.name.lower())(float(op.parameters[0]), wires[0])
-        elif op.name == 'Hadamard':
-            unitary.h(wires[0])
+        elif op.name == 'Rot':
+            phi, theta, omega = (float(p) for p in op.parameters)
+            unitary.rz(phi, wires[0])
+            unitary.ry(theta, wires[0])
+            unitary.rz(omega, wires[0])
         elif op.name == 'U3':
             unitary.u(*(float(p) for p in op.parameters), wires[0])
+        elif op.name == 'Hadamard':
+            unitary.h(wires[0])
+        elif op.name == 'PauliX':
+            unitary.x(wires[0])
+        elif op.name == 'PauliY':
+            unitary.y(wires[0])
+        elif op.name == 'PauliZ':
+            unitary.z(wires[0])
+        elif op.name == 'S':
+            unitary.s(wires[0])
+        elif op.name == 'T':
+            unitary.t(wires[0])
+        elif op.name == 'SX':
+            unitary.sx(wires[0])
         elif op.name == 'CNOT':
             unitary.cx(*wires)
-        elif op.name != 'Barrier':
+        elif op.name == 'CZ':
+            unitary.cz(*wires)
+        elif op.name == 'CY':
+            unitary.cy(*wires)
+        elif op.name not in ('GlobalPhase', 'Identity', 'Barrier'):
             raise ValueError(f'Unsupported decomposed operation: {op.name}')
     return unitary, tape.observables
 
