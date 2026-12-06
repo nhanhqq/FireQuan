@@ -1,96 +1,77 @@
+"""Extract frozen ResNet18 features on the shared train, validation, and test splits."""
+import argparse
+import json
+from pathlib import Path
+import sys
+
+if __package__ in (None, ''):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import torch
 import torch.nn as nn
-from torchvision import datasets, transforms, models
-import tensorflow_datasets as tfds
-import os
-from tqdm import tqdm
-from torch.utils.data import DataLoader, Subset, Dataset
-from sklearn.model_selection import train_test_split
-from PIL import Image
-CFG = {
-    "batch_size": 128,
-    "num_workers": 16,    
-    "device": torch.device("cuda" if torch.cuda.is_available() else "cpu"),
-    "base_output_dir": "output_dataset",
-    "seed": 42, 
-    "pin_memory": True,
-    "prefetch_factor": 8
-}
-os.makedirs(CFG["base_output_dir"], exist_ok=True)
-model = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
-model.fc = nn.Identity()
-model = model.to(CFG["device"])
-model.eval()
-class check3c(object):
-    def __call__(self, img):
-        if img.mode != 'RGB': img = img.convert('RGB')
-        return img
-train_transform = transforms.Compose([
-    check3c(),
-    transforms.Resize((224, 224)),
-    transforms.RandomResizedCrop(224, scale=(0.8, 1.0)),
-    transforms.RandomHorizontalFlip(p=0.5),
-    transforms.RandomRotation(15),
-    transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),
-    transforms.RandomGrayscale(p=0.1),
-    transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.5)),
-    transforms.RandomPerspective(distortion_scale=0.1, p=0.3),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-])
-test_transform = transforms.Compose([
-    check3c(),
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-])
-class TransformDataset(Dataset):
-    def __init__(self, subset, transform):
-        self.subset = subset
-        self.transform = transform
-    def __len__(self): return len(self.subset)
-    def __getitem__(self, idx):
-        x, y = self.subset[idx]
-        return self.transform(x), y
-def save_data(name, train_data, test_data):
-    path = os.path.join(CFG["base_output_dir"], name)
-    os.makedirs(path, exist_ok=True)
-    torch.save(train_data, os.path.join(path, "train.pt"))
-    torch.save(test_data, os.path.join(path, "test.pt"))
-def run_extraction(loader, desc):
-    feats, lbls = [], []
-    for imgs, labels in tqdm(loader, desc=desc, leave=False):
-        with torch.no_grad():
-            f = model(imgs.to(CFG["device"])).cpu()
-        feats.append(f)
-        lbls.append(labels)
-    return {'features': torch.cat(feats), 'labels': torch.cat(lbls)}
-def run_tfds_extraction(tfds_split, desc, transform):
-    feats, lbls = [], []
-    to_pil = transforms.ToPILImage()
-    for img, lbl in tqdm(tfds_split, desc=desc, leave=False):
-        img_t = transform(to_pil(img.numpy())).unsqueeze(0).to(CFG["device"])
-        with torch.no_grad():
-            f = model(img_t).cpu()
-        feats.append(f)
-        lbls.append(torch.tensor([lbl.numpy()]))
-    return {'features': torch.cat(feats), 'labels': torch.cat(lbls)}
-ds_euro = datasets.EuroSAT(root="./data", transform=None, download=True)
-itrain, itest = train_test_split(range(len(ds_euro)), test_size=0.2, random_state=CFG["seed"])
-euro_train = run_extraction(DataLoader(TransformDataset(Subset(ds_euro, itrain), train_transform), batch_size=CFG["batch_size"], num_workers=CFG["num_workers"]), "EuroSAT Train")
-euro_test = run_extraction(DataLoader(TransformDataset(Subset(ds_euro, itest), test_transform), batch_size=CFG["batch_size"], num_workers=CFG["num_workers"]), "EuroSAT Test")
-save_data("EuroSAT", euro_train, euro_test)
-ds_svhn_train = datasets.SVHN(root="./data", split='train', transform=train_transform, download=True)
-ds_svhn_test = datasets.SVHN(root="./data", split='test', transform=test_transform, download=True)
-svhn_train = run_extraction(DataLoader(ds_svhn_train, batch_size=CFG["batch_size"], num_workers=CFG["num_workers"]), "SVHN Train")
-svhn_test = run_extraction(DataLoader(ds_svhn_test, batch_size=CFG["batch_size"], num_workers=CFG["num_workers"]), "SVHN Test")
-save_data("SVHN", svhn_train, svhn_test)
-pv_splits = tfds.load('plant_village', split=['train[:80%]', 'train[80%:]'], as_supervised=True)
-pv_train = run_tfds_extraction(pv_splits[0], "PV Train", train_transform)
-pv_test = run_tfds_extraction(pv_splits[1], "PV Test", test_transform)
-save_data("PlantVillage", pv_train, pv_test)
-ds_pcam_train = datasets.PCAM(root="./data", split="train", transform=train_transform, download=False)
-ds_pcam_test = datasets.PCAM(root="./data", split="test", transform=test_transform, download=False)
-pcam_train = run_extraction(DataLoader(ds_pcam_train, batch_size=CFG["batch_size"], num_workers=CFG["num_workers"], pin_memory=CFG["pin_memory"], prefetch_factor=CFG["prefetch_factor"]), "PCAM Train")
-pcam_test = run_extraction(DataLoader(ds_pcam_test, batch_size=CFG["batch_size"], num_workers=CFG["num_workers"], pin_memory=CFG["pin_memory"], prefetch_factor=CFG["prefetch_factor"]), "PCAM Test")
-save_data("PCAM", pcam_train, pcam_test)
+from torchvision import models
+from tqdm.auto import tqdm
+
+from src.dataloaders.dataloaders import load_data, split_fingerprints
+
+
+def load_resnet18_extractor(n_classes, checkpoint=None, device=None):
+    device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if checkpoint is not None:
+        model = models.resnet18(weights=None, num_classes=n_classes)
+        model.load_state_dict(torch.load(checkpoint, map_location=device, weights_only=True))
+    else:
+        model = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
+    model.fc = nn.Identity()
+    model.to(device)
+    model.eval()
+    return model
+
+
+def extract_split(model, loader, device, desc):
+    features, labels = [], []
+    with torch.inference_mode():
+        for images, targets in tqdm(loader, desc=desc, leave=False):
+            features.append(model(images.to(device)).cpu())
+            labels.append(targets)
+    return {'features': torch.cat(features), 'labels': torch.cat(labels)}
+
+
+def main():
+    config = json.loads(Path('configs/base/config.json').read_text(encoding='utf-8'))
+    runs = {item['name']: item for item in config['runs']}
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--datasets', nargs='+', choices=list(runs), default=['eurosat', 'pcam', 'plantvillage', 'svhn'])
+    parser.add_argument('--data-dir', type=Path, default=Path(config['paths']['BASE_DIR']))
+    parser.add_argument('--checkpoint', type=Path, help='Optional fine-tuned ResNet18 checkpoint (.pt)')
+    parser.add_argument('--output-dir', type=Path, default=Path('output/resnet18_features'))
+    parser.add_argument('--batch-size', type=int, default=config['hyperparameters']['BATCH_SIZE'])
+    parser.add_argument('--num-workers', type=int, default=4)
+    args = parser.parse_args()
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    for dataset_name in args.datasets:
+        cfg = dict(
+            runs[dataset_name],
+            data_dir=args.data_dir,
+            num_workers=args.num_workers,
+        )
+        train_loader, val_loader, test_loader = load_data(args.batch_size, cfg)
+        splits = split_fingerprints((train_loader, val_loader, test_loader))
+        base_ds = getattr(train_loader.dataset, 'dataset', train_loader.dataset)
+        n_classes = len(base_ds.classes)
+        model = load_resnet18_extractor(n_classes, args.checkpoint, device)
+
+        out_dir = args.output_dir / dataset_name
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for split_name, loader in (('train', train_loader), ('val', val_loader), ('test', test_loader)):
+            payload = extract_split(model, loader, device, f'{dataset_name} ({split_name})')
+            torch.save(payload, out_dir / f'{split_name}.pt')
+        (out_dir / 'split_metadata.json').write_text(
+            json.dumps({'dataset': dataset_name, 'split_sha256': splits}, indent=2) + '\n',
+            encoding='utf-8',
+        )
+
+
+if __name__ == '__main__':
+    main()

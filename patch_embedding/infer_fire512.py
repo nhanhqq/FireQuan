@@ -55,7 +55,7 @@ def benchmark():
     model_names = ["Fire512", "SqueezeNet", "ShuffleNet", "EfficientNet-B0", "MobileNetV3", "ResNet18", "ResNet50"]
     dummy_input = torch.randn(1, 3, 224, 224)
     process = psutil.Process(os.getpid()) if psutil else None
-    h = f"{'Model':<16} | {'Params':>8} | {'FLOPs':>8} | {'Device':<6} | {'Infer':>9} | {'FPS':>7} | {'RAM+(MB)':>9} | {'VRAM(MB)':>9}"
+    h = f"{'Model':<16} | {'Params':>8} | {'MACs':>8} | {'Device':<6} | {'Infer':>9} | {'FPS':>7} | {'RAM+(MiB)':>9} | {'VRAM(MiB)':>9}"
     print(h)
     print("-" * len(h))
     for name in model_names:
@@ -63,8 +63,8 @@ def benchmark():
         params = sum(p.numel() for p in model.parameters())
         if profile:
             macs, _ = profile(copy.deepcopy(model), inputs=(dummy_input,), verbose=False)
-            flops = macs
-        else: flops = 0
+        else:
+            macs = 0
         fp32_size, int16_size, int8_size = params*4/(1024**2), params*2/(1024**2), params*1/(1024**2)
         for device in device_list:
             dev = torch.device(device)
@@ -82,10 +82,9 @@ def benchmark():
             ram_after = process.memory_info().rss / (1024**2) if process else 0
             ram_delta = max(0, ram_after - ram_before)
             vram = torch.cuda.max_memory_allocated() / (1024**2) if device == "cuda" else 0.0
-            energy = (elapsed / 1000.0) * (250 if device == "cuda" else 65)
-            p_s, f_s, i_s = f"{params/1e6:.2f}M", f"{flops/1e9:.2f}G", f"{elapsed:.2f}ms"
-            print(f"{name:<16} | {p_s:>8} | {f_s:>8} | {device:<6} | {i_s:>9} | {fps:>7.1f} | {ram_delta:>9.2f} | {vram:>9.2f}")
-        print(f" > Quantized: FP32: {fp32_size:.2f}MB | INT16: {int16_size:.2f}MB | INT8: {int8_size:.2f}MB | Est. Energy: {energy:.4f}J")
+            p_s, m_s, i_s = f"{params/1e6:.2f}M", f"{macs/1e9:.2f}G", f"{elapsed:.2f}ms"
+            print(f"{name:<16} | {p_s:>8} | {m_s:>8} | {device:<6} | {i_s:>9} | {fps:>7.1f} | {ram_delta:>9.2f} | {vram:>9.2f}")
+        print(f" > Weight storage: FP32: {fp32_size:.2f} MiB | INT16: {int16_size:.2f} MiB | INT8: {int8_size:.2f} MiB")
         print("-" * len(h))
 if __name__ == "__main__":
     benchmark()

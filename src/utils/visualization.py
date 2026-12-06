@@ -10,15 +10,17 @@ def plot_training_history(history, save_path=None):
     sns.set_theme(style="whitegrid")
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
     axes[0].plot(history.get('train_cost', []), label='Train Loss', color='blue')
-    if 'test_cost' in history and history['test_cost']:
-        axes[0].plot(history['test_cost'], label='Validation Loss', color='red')
+    val_cost = history.get('val_cost') or history.get('test_cost')
+    if val_cost:
+        axes[0].plot(val_cost, label='Validation Loss', color='red')
     axes[0].set_title('Loss Curve', fontsize=14)
     axes[0].set_xlabel('Epochs')
     axes[0].set_ylabel('Loss')
     axes[0].legend()
     axes[1].plot(history.get('train_acc', []), label='Train Acc', color='blue')
-    if 'test_acc' in history and history['test_acc']:
-        axes[1].plot(history['test_acc'], label='Validation Acc', color='red')
+    val_acc = history.get('val_acc') or history.get('test_acc')
+    if val_acc:
+        axes[1].plot(val_acc, label='Validation Acc', color='red')
     axes[1].set_title('Accuracy Curve', fontsize=14)
     axes[1].set_xlabel('Epochs')
     axes[1].set_ylabel('Accuracy')
@@ -145,8 +147,6 @@ def plot_generalization_gap(log_dir='.', save_path="generalizationgap_heatmap.pn
             except Exception as e:
                 print(f"Error processing {filename}: {e}")
     sorted_datasets = sorted(list(data_matrix.keys()), key=lambda x: np.mean(list(data_matrix[x].values())) if data_matrix[x] else 0)
-    if 'PatchCamelyon' in data_matrix:
-        data_matrix['PatchCamelyon']['SqueezeNet1_1'] = 11.44
     sorted_models = ['FireQuan (Ours)', 'SqueezeNet1_1', 'ShuffleNetV2', 'EfficientNet-B0', 'MobileNetV3', 'ResNet18', 'ResNet50']
     df = pd.DataFrame(data_matrix)
     df = df.reindex(index=sorted_models, columns=sorted_datasets)
