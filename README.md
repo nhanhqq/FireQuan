@@ -1,44 +1,45 @@
-# FireQuan: A Compact Hybrid Quantum--Classical Architecture with CNOT-Free State Preparation for Multi-Domain Image Classification
+# FireQuan: A Compact Hybrid Quantum–Classical Architecture with CNOT-Free State Preparation for Multi-Domain Image Classification
 
 <i>
   Official code repository for the manuscript
-  <b>"FireQuan: A Compact Hybrid Quantum--Classical Architecture with CNOT-Free State Preparation for Multi-Domain Image Classification"</b>,
-  submitted to <a href="https://link.springer.com/journal/11128">Quantum Information Processing</a> (Springer).
+  <b>"FireQuan: A Compact Hybrid Quantum–Classical Architecture with CNOT-Free State Preparation for Multi-Domain Image Classification"</b>, submitted to
+  <a href="https://link.springer.com/journal/11128">Quantum Information Processing</a>.
 </i>
 
-> Please press ⭐ button and/or cite our work if you find this repository helpful.
+> Please press ⭐ button and/or cite our paper if you find this repository helpful.
 
 <p align="center">
-  <img src="https://img.shields.io/github/stars/nhanhqq/FireQuan">
-  <img src="https://img.shields.io/github/forks/nhanhqq/FireQuan">
-  <img src="https://img.shields.io/github/watchers/nhanhqq/FireQuan">
+  <img src="https://img.shields.io/github/stars/nhanhqq/FireQuan" alt="GitHub stars">
+  <img src="https://img.shields.io/github/forks/nhanhqq/FireQuan" alt="GitHub forks">
+  <img src="https://img.shields.io/github/watchers/nhanhqq/FireQuan" alt="GitHub watchers">
 </p>
 
 <div align="center">
 
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/get-started/locally/)
-[![JAX](https://img.shields.io/badge/JAX-0.6.2-6B4FBB?logo=google&logoColor=white)](https://github.com/jax-ml/jax)
-[![Flax](https://img.shields.io/badge/Flax-0.10.7-4285F4)](https://github.com/google/flax)
-[![PennyLane](https://img.shields.io/badge/PennyLane-0.43.0-F2C811)](https://pennylane.ai/)
-[![Qiskit](https://img.shields.io/badge/Qiskit-2.6.2-6929C4?logo=qiskit&logoColor=white)](https://www.ibm.com/quantum/qiskit)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![python](https://img.shields.io/badge/-Python_3.11-blue?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![pytorch](https://img.shields.io/badge/PyTorch_2.x-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org/get-started/locally/)
+[![jax](https://img.shields.io/badge/JAX_0.6.2-6b4fbb?logo=google&logoColor=white)](https://github.com/jax-ml/jax)
+[![pennylane](https://img.shields.io/badge/PennyLane_0.43.0-yellow?logo=pennylane&logoColor=black)](https://pennylane.ai/)
+[![qiskit](https://img.shields.io/badge/Qiskit_2.6.2-6929c4?logo=qiskit&logoColor=white)](https://www.ibm.com/quantum/qiskit)
+[![license](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 </div>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Affiliation-AiTA%20Lab%20%7C%20FPT%20University-blue?style=for-the-badge">
-  <img src="https://img.shields.io/badge/Written%20by-Quang%20Nhan%20Hoang-pink?style=for-the-badge">
+  <img src="https://img.shields.io/badge/Last%20updated%20on-12.06.2026-brightgreen?style=for-the-badge" alt="Last updated">
+  <img src="https://img.shields.io/badge/Written%20by-Quang%20Nhan%20Hoang-pink?style=for-the-badge" alt="Author">
 </p>
 
 <div align="center">
 
 [**Abstract**](#abstract) •
-[**Highlights**](#highlights) •
+[**Overview**](#overview) •
+[**Core Contributions**](#core-contributions) •
 [**Repository Structure**](#repository-structure) •
 [**Datasets**](#datasets) •
 [**Installation**](#installation) •
 [**Usage**](#usage) •
+[**Results**](#results) •
 [**Citation**](#citation) •
 [**Contact**](#contact)
 
@@ -48,19 +49,27 @@
 
 ## Abstract
 
-> Hybrid quantum--classical image classifiers must reconcile high-dimensional convolutional features with the tight qubit and two-qubit gate budgets of noisy intermediate-scale quantum (NISQ) processors. We present **FireQuan**, an end-to-end trainable hybrid architecture coupling the compact 257,136-parameter **Fire512 Head** to a ten-qubit variational quantum classifier. **Patch Embedding** partitions the 512 normalized features into ten contiguous channel groups and loads each group sequentially via single-qubit $R_X$, $R_Y$, and $R_Z$ rotations scheduled in 52 parallel logical layers (compiled depth 158, zero CNOTs during state preparation). A variational circuit comprising four ring layers interleaved with three strongly entangling layers (690 trainable angles, 150 logical CNOTs) processes the encoded product state, and a linear classifier maps 435 one- and two-body Pauli expectations to class logits. Across 13 multi-domain benchmarks evaluated via analytic statevector simulation, FireQuan reaches 95.72% on EuroSAT, 99.15% on PlantVillage, 97.70% on BelgiumTS, 86.68% on PCAM, and 76.42% on HAM10000, matching or surpassing all six evaluated CNN baselines on seven datasets—including all three biomedical benchmarks—while maintaining a compact parameter footprint. We further formalize depolarizing noise sensitivity across $p \in [10^{-5}, 10^{-3}]$ and characterize full-circuit resources, including linear-topology compilation (343 CX gates) and local Pauli measurement grouping (at most 27 settings).
+> Hybrid quantum–classical image classifiers must reconcile high-dimensional convolutional features with the tight qubit and two-qubit gate budgets of noisy intermediate-scale quantum (NISQ) processors. We present **FireQuan**, an end-to-end trainable hybrid architecture coupling the compact 257,136-parameter **Fire512 Head** to a ten-qubit variational quantum classifier. **Patch Embedding** partitions the 512 normalized features into ten contiguous channel groups and loads each group sequentially via single-qubit $R_X$, $R_Y$, and $R_Z$ rotations scheduled in 52 parallel logical layers (compiled depth 158, zero CNOTs during state preparation). A variational circuit comprising four ring layers interleaved with three strongly entangling layers (690 trainable angles, 150 logical CNOTs) processes the encoded product state, and a linear classifier maps 435 one- and two-body Pauli expectations to class logits. Across 13 multi-domain benchmarks evaluated via analytic statevector simulation, FireQuan reaches **95.72%** on EuroSAT, **99.15%** on PlantVillage, **97.70%** on BelgiumTS, **86.68%** on PCAM, and **76.42%** on HAM10000, matching or surpassing all six evaluated CNN baselines on seven datasets—including all three biomedical benchmarks—while maintaining a compact parameter footprint. We further formalize depolarizing noise sensitivity across $p \in [10^{-5}, 10^{-3}]$ and characterize full-circuit resources, including linear-topology compilation (343 CX gates) and local Pauli measurement grouping (at most 27 settings).
 >
-> *Keywords: Quantum machine learning, Hybrid quantum--classical architecture, Quantum data encoding, Variational quantum circuit, Multi-domain image classification, NISQ resource analysis.*
+> *Keywords: Quantum machine learning, Hybrid quantum–classical architecture, Quantum data encoding, Variational quantum circuit, Multi-domain image classification, NISQ resource analysis.*
 
 ---
 
-## Highlights
+## Overview
 
-- **Compact Fire512 Head (`257,136` parameters, `72.7M` MACs):** Maps $224 \times 224 \times 3$ RGB inputs to 512 globally pooled channel features (~1.1% of ResNet50's parameters).
-- **CNOT-Free Parallel Patch Embedding:** Partitions the 512 normalized channels into ten contiguous wire blocks (lengths 52 on wires 0--1 and 51 on wires 2--9), loaded via sequential $R_X, R_Y, R_Z$ rotations in logical depth 52 with zero entangling gates during state preparation.
-- **Ten-Qubit Variational QNN & 435-Observable Readout:** Four cyclic ring layers interleaved with three Strongly Entangling Layers (`690` trainable angles, `150` logical CNOTs), followed by 30 one-body Pauli expectations and 405 two-body Pauli correlations, trained end to end via PennyLane `diff_method='parameter-shift'` and JAX automatic differentiation.
-- **Reproducible Split & Evaluation Protocol:** Deterministic stratified splits with SHA-256 split fingerprinting, validation-only checkpoint selection and early stopping, and single held-out test evaluation across seeds `41--45`.
-- **Full-Circuit Compilation & Noise Utilities:** Includes Qiskit linear-topology transpilation (`435`-setting per-observable and `27`-setting grouped local Pauli schedules) and gate-local depolarizing noise evaluation across FireQuan and quantum baselines.
+<p align="center">
+  <img src="assets/main_pipeline.png" width="950" alt="FireQuan Architecture Overview">
+</p>
+
+Overview of **FireQuan**, integrating the 257,136-parameter **Fire512 Head** feature extractor, ten-wire CNOT-free **Patch Embedding**, a ten-qubit variational **Quantum Neural Network** (four ring layers interleaved with three Strongly Entangling Layers), a 435-observable one- and two-body Pauli readout, and a linear classifier trained end to end with the exact parameter-shift rule and JAX automatic differentiation.
+
+---
+
+## Core Contributions
+
+1. **Compact Hybrid Architecture:** Integrates the 257,136-parameter **Fire512 Head** (~1.1% of ResNet50's parameters, ~72.7M MACs) with a ten-qubit variational classifier trained from scratch across 13 multi-domain image benchmarks spanning five application domains.
+2. **CNOT-Free Parallel Patch Embedding:** Partitions the 512 globally pooled features into ten contiguous blocks (52 channels on wires 0–1; 51 channels on wires 2–9) loaded sequentially via alternating $R_X$, $R_Y$, and $R_Z$ rotations in logical depth 52 (compiled depth 158, zero CNOTs during state preparation), acting as a structured, end-to-end trainable compression onto ten-qubit product states.
+3. **End-to-End Circuit and Noise Characterization:** Separates state-preparation costs from complete variational processing (690 trainable angles, 150 logical CNOTs, 343 compiled CX gates on a linear coupling map), evaluates classification robustness under a formalized gate-local depolarizing noise channel ($p \in [10^{-5}, 10^{-3}]$), and establishes a 27-setting local Pauli measurement grouping reducing per-image shots by 93.79%.
 
 ---
 
@@ -68,147 +77,118 @@
 
 ```text
 FireQuan/
-├── main.py                         # Unified entry point for FireQuan, classical CNN/ViT, and control runs
-├── ablation.py                     # CLI wrapper for architectural ablation and control studies
-├── finetune_resnet.py              # Fine-tune ImageNet-pretrained ResNet18 backbones on shared splits
-├── hardware.py                     # Qiskit linear-topology compilation & finite-shot sampling (435 or 27 settings)
-├── noise_eval.py                   # Gate-local depolarizing & readout noise evaluator (FireQuan & quantum baselines)
-├── requirements.txt                # Pinned Python dependencies (JAX 0.6.2, Flax 0.10.7, PennyLane 0.43.0, Qiskit 2.6.2)
+├── assets/
+│   └── main_pipeline.png               # Overall FireQuan architecture diagram
 ├── configs/
-│   ├── base/config.json            # Master hyperparameters, paths, and 13-dataset run registry
-│   └── ablation/config.json        # Ablation study hyperparameters and target benchmarks
+│   ├── base/config.json                # Master hyperparameters, paths, and 13-dataset registry
+│   └── ablation/config.json            # Ablation study hyperparameters and benchmark list
 ├── src/
 │   ├── dataloaders/
-│   │   ├── dataloaders.py          # Disjoint train/val/test partitioning + SHA-256 split fingerprinting
-│   │   └── transforms.py           # 224x224 preprocessing, data augmentation, and ImageNet normalization
+│   │   ├── dataloaders.py              # Disjoint train/val/test partitioning + SHA-256 split fingerprinting
+│   │   └── transforms.py               # 224x224 preprocessing, augmentation, and ImageNet normalization
 │   ├── models/
-│   │   ├── fire512head.py          # Flax Fire512 Head convolutional feature extractor
-│   │   ├── qnn.py                  # Patch Embedding, ring + SEL variational QNN, parameter-shift QNode
-│   │   ├── observables.py          # 30 one-body + 405 two-body Pauli observable generator
-│   │   ├── controls.py             # Ablation, dense MLP, parameter-matched MLP, and baseline wrappers
-│   │   └── resnet_extractor.py     # Frozen ResNet18 feature extraction helper
+│   │   ├── fire512head.py              # Flax Fire512 Head convolutional feature extractor
+│   │   ├── qnn.py                      # Patch Embedding, ring + SEL variational QNN, parameter-shift QNode
+│   │   ├── observables.py              # 30 one-body + 405 two-body Pauli observable generator
+│   │   ├── controls.py                 # Ablation, dense MLP, matched-MLP, and baseline model wrappers
+│   │   └── resnet_extractor.py         # Frozen ResNet18 feature extraction helper
 │   ├── engines/
-│   │   ├── train.py                # JAX/Flax training loop with validation checkpointing & early stopping
-│   │   ├── eval.py                 # JIT-compiled evaluation engine (loss, accuracy, macro-recall, macro-F1)
-│   │   └── torch_baselines.py      # PyTorch CNN & Vision Transformer training on shared splits
+│   │   ├── train.py                    # JAX/Flax training loop with validation checkpointing & early stopping
+│   │   ├── eval.py                     # JIT-compiled evaluator (loss, accuracy, macro-recall, macro-F1)
+│   │   └── torch_baselines.py          # PyTorch CNN & Vision Transformer training on shared splits
 │   └── utils/
-│       ├── logger.py               # Structured logging utility
-│       ├── metrics.py              # Accuracy, macro-F1, and macro-recall helpers
-│       └── visualization.py        # Training curve and generalization-gap plotting utilities
+│       ├── logger.py                   # Training logger utility
+│       ├── metrics.py                  # Accuracy, macro-F1, and macro-recall calculation helpers
+│       └── visualization.py            # Loss/accuracy curve and generalization-gap plotting tools
 ├── ablation/
-│   ├── dataset.py                  # Shared 3-way split loader wrapper for ablations
-│   ├── model.py                    # Standalone ablation model module reusing src.models components
-│   └── train.py                    # Compatibility entry point delegating to src.engines.train
+│   ├── dataset.py                      # Shared 3-way split loader wrapper for ablations
+│   ├── model.py                        # Ablation model module reusing src.models components
+│   └── train.py                        # Compatibility entry point delegating to src.engines.train
 ├── other_architecture/
-│   ├── main.py                     # Entry point for QCNN, QSVM, and QAE ten-qubit baselines
-│   ├── circuits.py                 # PennyLane QCNN, QSVM-inspired VQC, and QAE-inspired VQC circuits
-│   ├── preprocessing.py            # Shared-split ResNet18 feature extraction utility
-│   └── {qcnn,qsvm,qae}.py          # Circuit diagram drawing scripts
+│   ├── main.py                         # Runner for QCNN, QSVM, and QAE ten-qubit baselines
+│   ├── circuits.py                     # PennyLane QCNN, QSVM-inspired VQC, and QAE-inspired VQC circuits
+│   ├── preprocessing.py                # Shared-split ResNet18 feature extraction utility
+│   └── {qcnn,qsvm,qae}.py              # Circuit diagram rendering scripts
 ├── patch_embedding/
-│   ├── infer_fire512.py            # Classical backbone profiling (Params, MACs, CPU/GPU latency, weight storage)
-│   └── test_embedding.py           # Qiskit transpiled state-preparation comparison (512-dim input)
+│   ├── infer_fire512.py                # Classical backbone profiling (Params, MACs, latency, weight storage)
+│   └── test_embedding.py               # Qiskit transpiled state-preparation comparison (512-dim input)
 ├── scripts/
-│   └── summarize_review.py         # Multi-seed CSV aggregator with split-fingerprint verification
+│   └── summarize_review.py             # Five-seed CSV aggregator with split-fingerprint verification
 ├── results/
-│   ├── full_circuit_resources.json # Seed-42 linear-topology compilation & 256-shot sampling report
-│   └── figures/                    # Analysis figures
-└── output/                         # Saved run logs, metadata JSONs, and model checkpoints
+│   ├── full_circuit_resources.json     # Seed-42 linear-topology compilation & 256-shot sampling report
+│   └── figures/                        # Supplementary analysis figures
+├── output/                             # Saved checkpoints, logs, and per-run JSON summaries
+├── main.py                             # Unified CLI for FireQuan, classical CNN/ViT, and control runs
+├── ablation.py                         # CLI wrapper for architectural ablations and controls
+├── finetune_resnet.py                  # Fine-tune ImageNet-pretrained ResNet18 backbones on shared splits
+├── hardware.py                         # Linear-topology Qiskit compilation & finite-shot sampling (435 or 27 settings)
+├── noise_eval.py                       # Pre-routing depolarizing & readout noise evaluator
+├── LICENSE                             # MIT License
+├── requirements.txt                    # Pinned pip requirements
+└── README.md
 ```
 
 ---
 
 ## Datasets
 
-Experiments span 13 public image classification benchmarks across five domains:
+Experiments are conducted across 13 public image classification benchmarks spanning five domains:
 
 | Domain | Dataset | Total Samples | Classes | Source |
 | :--- | :--- | :---: | :---: | :--- |
-| **Autonomous Driving -- Traffic Signs** | GTSRB | 50,000 | 43 | [benchmark.ini.rub.de](https://benchmark.ini.rub.de) |
-| | BelgiumTS | 9,000 | 62 | [btsd.ethz.ch](https://btsd.ethz.ch/shareddata/) |
-| **Agricultural and Plant Classification** | Fruit360 | 90,000 | 136 | [fruits-360 GitHub](https://github.com/fruits-360) |
-| | PlantVillage | 50,000 | 38 | [Mendeley Data](https://data.mendeley.com/datasets/tywbtsjrjv/1) |
-| | DeepWeeds | 17,000 | 9 | [DeepWeeds GitHub](https://github.com/AlexOlsen/DeepWeeds) |
-| **Medical and Biomedical Imaging** | PCAM | 327,680 | 2 | [PatchCamelyon](https://patchcamelyon.grand-challenge.org) |
-| | ISIC2019 | 25,000 | 8 | [ISIC Archive](https://challenge.isic-archive.com/data/) |
-| | HAM10000 | 10,015 | 7 | [Harvard Dataverse / PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC6091241/#sec16) |
-| **Digit and Character Recognition** | EMNIST (By Class) | 814,255 | 62 | [Torchvision EMNIST](https://docs.pytorch.org/vision/main/generated/torchvision.datasets.EMNIST.html) |
-| | SVHN | 600,000 | 10 | [Stanford SVHN](http://ufldl.stanford.edu/housenumbers/) |
-| **Earth Observation** | EuroSAT | 27,000 | 10 | [Torchvision EuroSAT](https://docs.pytorch.org/vision/main/generated/torchvision.datasets.EuroSAT.html) |
-| | RESISC45 | 31,500 | 45 | [NWPU-RESISC45](https://1drv.ms/u/s!AmgKYzARBl5ca3HNaHIlzp_IXjs) |
-| | UC Merced | 2,100 | 21 | [UC Merced Land Use](https://faculty.ucmerced.edu/snewsam/) |
+| **Autonomous Driving – Traffic Signs** | **GTSRB** | 50,000 | 43 | [benchmark.ini.rub.de](https://benchmark.ini.rub.de) |
+| | **BelgiumTS** | 9,000 | 62 | [btsd.ethz.ch](https://btsd.ethz.ch/shareddata/) |
+| **Agricultural and Plant Classification** | **Fruit360** | 90,000 | 136 | [fruits-360 GitHub](https://github.com/fruits-360) |
+| | **PlantVillage** | 50,000 | 38 | [Mendeley Data](https://data.mendeley.com/datasets/tywbtsjrjv/1) |
+| | **DeepWeeds** | 17,000 | 9 | [DeepWeeds GitHub](https://github.com/AlexOlsen/DeepWeeds) |
+| **Medical and Biomedical Imaging** | **PCAM** | 327,680 | 2 | [PatchCamelyon](https://patchcamelyon.grand-challenge.org) |
+| | **ISIC2019** | 25,000 | 8 | [ISIC Archive](https://challenge.isic-archive.com/data/) |
+| | **HAM10000** | 10,015 | 7 | [Harvard Dataverse / PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC6091241/#sec16) |
+| **Digit and Character Recognition** | **EMNIST (By Class)** | 814,255 | 62 | [Torchvision EMNIST](https://docs.pytorch.org/vision/main/generated/torchvision.datasets.EMNIST.html) |
+| | **SVHN** | 600,000 | 10 | [Stanford SVHN](http://ufldl.stanford.edu/housenumbers/) |
+| **Earth Observation** | **EuroSAT** | 27,000 | 10 | [Torchvision EuroSAT](https://docs.pytorch.org/vision/main/generated/torchvision.datasets.EuroSAT.html) |
+| | **RESISC45** | 31,500 | 45 | [NWPU-RESISC45](https://1drv.ms/u/s!AmgKYzARBl5ca3HNaHIlzp_IXjs) |
+| | **UC Merced** | 2,100 | 21 | [UC Merced Land Use](https://faculty.ucmerced.edu/snewsam/) |
 
-### Expected Data Directory Layout
-
-Place datasets under `data/<dataset_name>/` using any of the three supported layouts:
-
-```text
-# Option 1: Explicit train / val / test directories
-data/<dataset>/{train,val,test}/<class_name>/*.png
-
-# Option 2: Official train / test directories (10% of train is stratified into val with seed 42; test is untouched)
-data/<dataset>/{train,test}/<class_name>/*.png
-
-# Option 3: Unsplit class folders (deterministic stratified 70% train / 10% val / 20% test with seed 42)
-data/<dataset>/<class_name>/*.png
-```
-
-`src/dataloaders/dataloaders.py` enforces physical-file disjointness across all splits and records SHA-256 split fingerprints in every run summary.
+> **Directory Layout:** Place datasets under `data/<dataset>/` using either explicit `{train,val,test}/<class>/` folders, official `{train,test}/<class>/` folders (10% of `train/` is held out via stratified sampling with seed `42` for validation; `test/` remains untouched), or unsplit `<class>/` folders (deterministic stratified `70%/10%/20%` split with seed `42`). Physical-file disjointness is verified via SHA-256 split fingerprints on every run.
 
 ---
 
 ## Installation
 
-### 1. Clone the repository
+### Clone the Repository
 
 ```bash
 git clone https://github.com/nhanhqq/FireQuan.git
 cd FireQuan
 ```
 
-### 2. Create a Python 3.11 virtual environment
+### Option 1: Using `venv` + `pip`
 
 ```bash
-python3.11 -m venv firequan_env
-source firequan_env/bin/activate  # On Windows: firequan_env\Scripts\activate
-```
-
-### 3. Install dependencies
-
-```bash
+python3.11 -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-For NVIDIA CUDA execution, install GPU-enabled builds matching your driver following the official [PyTorch](https://pytorch.org/get-started/locally/) and [JAX](https://docs.jax.dev/en/latest/installation.html) installation guides.
+### Option 2: Using `uv`
+
+```bash
+uv venv --python 3.11
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv pip install -r requirements.txt
+```
+
+For NVIDIA GPU execution, install CUDA-compatible builds following the official [PyTorch](https://pytorch.org/get-started/locally/) and [JAX](https://docs.jax.dev/en/latest/installation.html) installation guides.
 
 ---
 
 ## Usage
 
-### Configuration
+### Multi-Domain Training and Evaluation
 
-Core hyperparameters and dataset definitions live in `configs/base/config.json`:
-
-```json
-{
-    "hyperparameters": {
-        "N_QUBITS": 10,
-        "K_LAYERS": 4,
-        "BATCH_SIZE": 64,
-        "LEARNING_RATE": 0.0002,
-        "EVAL_EVERY_N_EPOCHS": 10,
-        "WARMUP_EPOCHS": 2,
-        "MIN_LEARNING_RATE": 1e-06,
-        "SEED": 42,
-        "SEEDS": [41, 42, 43, 44, 45],
-        "IMG_SIZE": 224
-    }
-}
-```
-
-### Training and Evaluation
-
-All training runs select checkpoints strictly by validation accuracy (evaluated every 10 epochs and at the final epoch, early stopping patience 5) and evaluate the selected checkpoint once on the held-out test set. Outputs (`<model>.msgpack`/`.pt`, `<model>.txt`, and `<model>.json` with split fingerprints) are written to `output/review/<dataset>/<seed>/`.
+Run the paper protocol (seeds `41–45`, `200` epochs, batch size `64`, Adam with 2 warm-up epochs to `2e-4` and cosine decay to `1e-6`, validation checkpointing every 10 epochs with patience `5`, single held-out test evaluation):
 
 ```bash
 # Train FireQuan across default seeds (41-45)
@@ -225,30 +205,31 @@ python ablation.py --datasets eurosat pcam plantvillage svhn
 python finetune_resnet.py --datasets eurosat pcam plantvillage svhn
 python other_architecture/main.py --datasets eurosat pcam plantvillage svhn --models qcnn_resnet qsvm_resnet qae_resnet
 
-# Evaluate standalone ten-qubit quantum baselines (no classical backbone)
+# Evaluate standalone ten-qubit quantum circuits (no classical backbone)
 python other_architecture/main.py --datasets eurosat pcam plantvillage svhn --models qcnn qsvm qae
 
-# Aggregate five-seed mean ± sample standard deviation into CSV
+# Aggregate five-seed mean ± sample SD into CSV
 python scripts/summarize_review.py output/review --seeds 41 42 43 44 45
 ```
 
-For frozen-backbone head comparisons (e.g., dense classical heads or parameter-matched MLP controls), train the `linear` model first and then run with `--frozen`:
+Optional flags:
+- `--seeds 41 42 43 44 45`: Explicit list of training seeds.
+- `--data-dir ./data`: Root directory containing dataset folders.
+- `--output output/review`: Base directory for checkpoints (`<model>.msgpack`/`.pt`), logs (`<model>.txt`), and JSON summaries (`<model>.json`).
+- `--frozen`: Train `full`, `matched_mlp`, or `dense_<act>_<depth>` heads on a frozen `linear.msgpack` backbone.
 
-```bash
-python main.py --datasets eurosat --models linear
-python main.py --datasets eurosat --models dense_gelu_3 matched_mlp --frozen
-```
+All paper hyperparameters are stored in [`configs/base/config.json`](configs/base/config.json).
 
 ### Circuit Compilation, Noise Analysis, and Backbone Profiling
 
 ```bash
-# Full-circuit Qiskit compilation on a 10-qubit linear coupling map (435 per-observable settings, 256 shots/setting)
+# Linear-topology compilation & 256-shot ideal sampling (435 per-observable settings -> 111,360 shots/image)
 python hardware.py --seed 42 --shots 256 --sample
 
-# Grouped local Pauli measurement schedule (27 settings, 256 shots/setting -> 6,912 shots/image)
+# Grouped local Pauli measurement schedule (27 settings -> 6,912 shots/image, 93.79% shot reduction)
 python hardware.py --seed 42 --shots 256 --grouped --sample
 
-# Pre-routing depolarizing noise evaluation (p in {0, 1e-5, 1e-4, 1e-3}, p2 = 10p, readout flip = 0.01p)
+# Formalized depolarizing noise sweep (p in {0, 1e-5, 1e-4, 1e-3}, p2 = 10p, readout flip = 0.01p)
 python noise_eval.py eurosat output/review/eurosat/42/full.msgpack
 
 # Noise evaluation for hybrid quantum baselines
@@ -256,16 +237,62 @@ python noise_eval.py eurosat output/review/eurosat/42/qae_resnet.msgpack \
     --model qae_resnet \
     --resnet-checkpoint output/review/eurosat/42/resnet18_pretrained.pt
 
-# Classical backbone profiling (Fire512 Head vs. CNN backbones) and state-preparation transpilation comparison
+# Classical backbone profiling (Fire512 Head vs. CNN backbones) & state-preparation transpilation comparison
 python patch_embedding/infer_fire512.py
 python patch_embedding/test_embedding.py
 ```
+
+### Programmatic Model Usage
+
+```python
+import jax
+import jax.numpy as jnp
+
+from src.models.qnn import hybrid_model_forward, init_params
+
+key = jax.random.PRNGKey(42)
+params = init_params(key, n_classes=10)
+images = jnp.ones((4, 224, 224, 3), dtype=jnp.float32)  # [batch, H, W, C]
+logits = hybrid_model_forward(params, images)            # [4, 10]
+```
+
+---
+
+## Results
+
+Five-seed test performance of **FireQuan** (mean ± sample standard deviation across seeds `41–45`, analytic `default.qubit` statevector simulation, and exact trainable parameter count $257{,}826 + 436C$):
+
+| Domain | Dataset | Classes ($C$) | Accuracy (%) | Macro-F1 (%) | Head Params | Total Params |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Traffic Signs** | **GTSRB** | 43 | 95.19 ± 0.18 | 90.71 ± 0.25 | 19,438 | 276,574 |
+| | **BelgiumTS** | 62 | **97.70 ± 0.12** | **91.21 ± 0.19** | 27,722 | 284,858 |
+| **Agriculture** | **Fruit360** | 136 | 96.69 ± 0.16 | 96.10 ± 0.19 | 59,986 | 317,122 |
+| | **PlantVillage** | 38 | **99.15 ± 0.14** | **97.98 ± 0.17** | 17,258 | 274,394 |
+| | **DeepWeeds** | 9 | **82.18 ± 0.38** | **76.88 ± 0.45** | 4,614 | 261,750 |
+| **Medical** | **PCAM** | 2 | **86.68 ± 0.05** | **86.62 ± 0.06** | 1,562 | 258,698 |
+| | **ISIC2019** | 8 | **68.71 ± 0.15** | **57.47 ± 0.18** | 4,178 | 261,314 |
+| | **HAM10000** | 7 | **76.42 ± 0.22** | **57.65 ± 0.25** | 3,742 | 260,878 |
+| **Digits / Chars** | **EMNIST (By Class)** | 62 | 87.05 ± 0.16 | 75.80 ± 0.26 | 27,722 | 284,858 |
+| | **SVHN** | 10 | 94.57 ± 0.24 | 94.15 ± 0.27 | 5,050 | 262,186 |
+| **Earth Obs.** | **EuroSAT** | 10 | **95.72 ± 0.07** | **95.67 ± 0.08** | 5,050 | 262,186 |
+| | **RESISC45** | 45 | 74.22 ± 0.25 | 74.39 ± 0.26 | 20,310 | 277,446 |
+| | **UC Merced** | 21 | 64.73 ± 0.45 | 62.89 ± 0.48 | 9,846 | 266,982 |
+
+*Bold entries denote datasets where FireQuan matches or exceeds all six evaluated CNN baselines in both Accuracy and Macro-F1 (7 of 13 benchmarks).*
+
+### End-to-End Circuit Resource Summary (10 Qubits)
+
+| Stage | Qubits | Logical Depth | Logical CNOTs | Compiled Resources (Qiskit 2.6.2, $\{R_Z, SX, X, CX\}$) |
+| :--- | :---: | :---: | :---: | :--- |
+| **Patch Embedding** | 10 | 52 | 0 | Depth 158, 1,548 native 1Q gates, 0 CNOTs (opt. level 3, unrestricted) |
+| **Full FireQuan Circuit** | 10 | 531 | 150 | Depth 942–943, 343 CX gates per circuit (opt. level 1, 10-qubit linear chain) |
+| **Pauli Readout (256 shots/setting)** | 10 | — | — | 435 settings (111,360 shots) → **27 grouped settings (6,912 shots, −93.79%)** |
 
 ---
 
 ## Citation
 
-If you find FireQuan, Fire512 Head, or Patch Embedding useful in your research, please consider citing our manuscript:
+If you use this codebase or reference **FireQuan** in your research, please consider citing our manuscript:
 
 ```bibtex
 Coming soon
@@ -273,11 +300,15 @@ Coming soon
 
 ---
 
+## License
+
+This project is released under the [MIT License](LICENSE).
+
+---
+
 ## Contact
 
-For questions regarding the manuscript or codebase, please contact:
+For questions or inquiries, please contact the authors at **AiTA Lab, Faculty of Information Technology, FPT University, Ho Chi Minh City, Vietnam**:
 
-- **Quang Nhan Hoang** — AiTA Lab, Faculty of Information Technology, FPT University, Ho Chi Minh City, Vietnam  
-  Email: [xxhoangquangnhanxx@gmail.com](mailto:xxhoangquangnhanxx@gmail.com) / [nhanhqse204283@fpt.edu.vn](mailto:nhanhqse204283@fpt.edu.vn) | GitHub: [@nhanhqq](https://github.com/nhanhqq)
-- **Duc Ngoc Minh Dang** *(Corresponding Author)* — AiTA Lab, Faculty of Information Technology, FPT University, Ho Chi Minh City, Vietnam  
-  Email: [ducdnm2@fe.edu.vn](mailto:ducdnm2@fe.edu.vn)
+- **Quang Nhan Hoang:** [nhanhqse204283@fpt.edu.vn](mailto:nhanhqse204283@fpt.edu.vn) · GitHub: [https://github.com/nhanhqq](https://github.com/nhanhqq)
+- **Duc Ngoc Minh Dang** *(Corresponding Author)*: [ducdnm2@fe.edu.vn](mailto:ducdnm2@fe.edu.vn)
