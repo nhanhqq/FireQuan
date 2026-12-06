@@ -26,7 +26,12 @@ def main(default_models=None, default_datasets=None):
     parser.add_argument('--data-dir', type=Path, default=Path(config['paths']['BASE_DIR']))
     parser.add_argument('--output', type=Path, default=Path('output/review'))
     parser.add_argument('--num-workers', type=int, default=4)
-    parser.add_argument('--frozen', action='store_true', help='Load the corresponding linear-control backbone')
+    parser.add_argument(
+        '--frozen',
+        action='store_true',
+        help='Optional diagnostic flag: freeze Fire512 Head from linear.msgpack '
+             '(disabled by default; FireQuan and dense MLP heads train end to end)',
+    )
     args = parser.parse_args()
     if args.frozen and set(args.models) - {'full', 'matched_mlp', *DENSE_MODES}:
         parser.error('--frozen supports full, matched_mlp and dense controls')

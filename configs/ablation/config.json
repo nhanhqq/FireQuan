@@ -12,6 +12,13 @@
         "SEEDS": [41, 42, 43, 44, 45],
         "IMG_SIZE": 224
     },
+    "dense_mlp": {
+        "input_dim": 512,
+        "hidden_width": 1024,
+        "depths": [1, 2, 3, 4],
+        "activations": ["relu", "leaky_relu", "gelu", "elu", "tanh"],
+        "train_backbone_end_to_end": true
+    },
     "runs": [
         {
             "name": "eurosat",

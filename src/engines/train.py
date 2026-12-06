@@ -42,7 +42,14 @@ def train_model(key, config):
     params, forward = prepare_model(params_key, n_classes, mode, frozen_cnn, extract)
     evaluate_model = make_evaluator(forward)
     parameter_count = sum(p.size for p in jax.tree_util.tree_leaves(params))
-    print(f"{dataset_name} | {mode} | seed {seed} | {parameter_count:,} trainable parameters")
+    head_parameter_count = sum(
+        p.size for name, tree in params.items() if name != 'cnn'
+        for p in jax.tree_util.tree_leaves(tree)
+    )
+    print(
+        f"{dataset_name} | {mode} | seed {seed} | "
+        f"{parameter_count:,} trainable parameters ({head_parameter_count:,} head)"
+    )
 
     def cost_func(params, images, labels):
         logits = forward(params, images)
@@ -143,7 +150,10 @@ def train_model(key, config):
     print(test_summary)
     result_path.write_text(json.dumps({
         'dataset': dataset_name, 'model': run_name, 'seed': seed,
-        'trainable_parameters': int(parameter_count), 'best_val_accuracy': float(best_val_acc),
+        'trainable_parameters': int(parameter_count),
+        'head_parameters': int(head_parameter_count),
+        'end_to_end_backbone': bool('cnn' in params),
+        'best_val_accuracy': float(best_val_acc),
         'split_sha256': splits,
         'backbone_checkpoint': str(frozen_path or config.get('resnet_checkpoint') or ''),
         'sizes': [len(loader.dataset) for loader in (train_loader, val_loader, test_loader)],

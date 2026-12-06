@@ -68,7 +68,7 @@ Overview of **FireQuan**, integrating the 257,136-parameter **Fire512 Head** fea
 ## Core Contributions
 
 1. **Compact Hybrid Architecture:** Integrates the 257,136-parameter **Fire512 Head** (~1.1% of ResNet50's parameters, ~72.7M MACs) with a ten-qubit variational classifier trained from scratch across 13 multi-domain image benchmarks spanning five application domains.
-2. **CNOT-Free Parallel Patch Embedding:** Partitions the 512 globally pooled features into ten contiguous blocks (52 channels on wires 0–1; 51 channels on wires 2–9) loaded sequentially via alternating $R_X$, $R_Y$, and $R_Z$ rotations in logical depth 52 (compiled depth 158, zero CNOTs during state preparation), acting as a structured, end-to-end trainable compression onto ten-qubit product states.
+2. **CNOT-Free Parallel Patch Embedding:** Partitions the 512 globally pooled features into ten contiguous blocks (52 channels on wires 0–1; 51 channels on wires 2–9) loaded sequentially via alternating $R_X$, $R_Y$, and $R_Z$ rotations in logical depth 52 (compiled depth 158, zero CNOTs during state preparation), preparing task-adaptive ten-qubit product states trained end to end with Fire512 Head.
 3. **End-to-End Circuit and Noise Characterization:** Separates state-preparation costs from complete variational processing (690 trainable angles, 150 logical CNOTs, 343 compiled CX gates on a linear coupling map), evaluates classification robustness under a formalized gate-local depolarizing noise channel ($p \in [10^{-5}, 10^{-3}]$), and establishes a 27-setting local Pauli measurement grouping reducing per-image shots by 93.79%.
 
 ---
@@ -90,7 +90,7 @@ FireQuan/
 │   │   ├── fire512head.py              # Flax Fire512 Head convolutional feature extractor
 │   │   ├── qnn.py                      # Patch Embedding, ring + SEL variational QNN, parameter-shift QNode
 │   │   ├── observables.py              # 30 one-body + 405 two-body Pauli observable generator
-│   │   ├── controls.py                 # Ablation, dense MLP, matched-MLP, and baseline model wrappers
+│   │   ├── controls.py                 # Ablation, end-to-end dense MLP (1–4 layers, width 1,024), and control wrappers
 │   │   └── resnet_extractor.py         # Frozen ResNet18 feature extraction helper
 │   ├── engines/
 │   │   ├── train.py                    # JAX/Flax training loop with validation checkpointing & early stopping
@@ -198,8 +198,11 @@ python main.py --datasets eurosat pcam plantvillage svhn --models full
 python main.py --datasets eurosat pcam --models squeezenet shufflenet efficientnet mobilenet resnet18 resnet50
 python main.py --datasets eurosat pcam --models maxvit_t swin_v2_t vit_b_32
 
-# Run architectural ablations and control variants
+# Run architectural ablations (Table 13) and end-to-end dense MLP head comparisons (Table 14)
 python ablation.py --datasets eurosat pcam plantvillage svhn
+
+# Or train specific end-to-end dense MLP heads jointly with Fire512 Head (1-4 hidden layers, width 1,024)
+python main.py --datasets eurosat pcam plantvillage svhn --models dense_relu_1 dense_gelu_3 dense_tanh_4
 
 # Fine-tune ResNet18 backbones and evaluate hybrid quantum baselines (QCNN, QSVM, QAE)
 python finetune_resnet.py --datasets eurosat pcam plantvillage svhn
@@ -216,7 +219,7 @@ Optional flags:
 - `--seeds 41 42 43 44 45`: Explicit list of training seeds.
 - `--data-dir ./data`: Root directory containing dataset folders.
 - `--output output/review`: Base directory for checkpoints (`<model>.msgpack`/`.pt`), logs (`<model>.txt`), and JSON summaries (`<model>.json`).
-- `--frozen`: Train `full`, `matched_mlp`, or `dense_<act>_<depth>` heads on a frozen `linear.msgpack` backbone.
+- `--frozen`: Optional diagnostic flag to freeze Fire512 Head from a saved `linear.msgpack` checkpoint (disabled by default; FireQuan and all Table 14 `dense_<act>_<depth>` MLP heads train Fire512 Head jointly end to end).
 
 All paper hyperparameters are stored in [`configs/base/config.json`](configs/base/config.json).
 

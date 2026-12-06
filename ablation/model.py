@@ -4,6 +4,7 @@ import jax.numpy as jnp
 import optax
 import pennylane as qml
 
+from src.models.controls import DENSE_ACTIVATIONS, DENSE_MODES, prepare_model
 from src.models.fire512head import Fire, Fire512, cnn_forward
 from src.models.observables import ALL_OBSERVABLES, N_QUANTUM_FEATURES, N_QUBITS, readout_features
 from src.models.qnn import (
@@ -41,6 +42,9 @@ def quantum_circuit_angle(inputs, q_weights):
 
 
 def init_params(key, n_classes, ablation_mode):
+    if ablation_mode in DENSE_MODES:
+        params, _ = prepare_model(key, n_classes, ablation_mode)
+        return params
     cnn_key, q_key, dw_key, db_key, proj_w_key, proj_b_key = jax.random.split(key, 6)
     cnn_model = Fire512()
     dummy_input = jnp.ones((1, IMG_SIZE, IMG_SIZE, 3))
@@ -77,6 +81,15 @@ def hybrid_model_forward(params, image_batch, ablation_mode):
         return readout_features(q_out, params['dense_w'].shape[0], N_QUBITS) @ params['dense_w'] + params['dense_b']
 
     fire_features = cnn_forward(params['cnn'], image_batch)
+    if ablation_mode in DENSE_MODES:
+        activation_name, _ = ablation_mode.removeprefix('dense_').rsplit('_', 1)
+        activation = DENSE_ACTIVATIONS[activation_name]
+        z = fire_features
+        for w, b in params['dense'][:-1]:
+            z = activation(z @ w + b)
+        w, b = params['dense'][-1]
+        return z @ w + b
+
     if ablation_mode == 'no_quantum':
         return fire_features @ params['dense_w'] + params['dense_b']
 
